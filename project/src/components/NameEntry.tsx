@@ -22,7 +22,6 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
   const [loading, setLoading] = useState(false);
   const [allPlayers, setAllPlayers] = useState<string[]>([]);
 
-  // Fetch list of players who have already registered
   useEffect(() => {
     const fetchPlayers = async () => {
       try {
@@ -56,7 +55,6 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
     setError('');
   };
 
-  // STEP 1: Strict Check for New vs Returning Users
   const handleInitialSubmit = async (e: React.FormEvent | string) => {
     if (typeof e !== 'string') e.preventDefault();
     const cleanName = (typeof e === 'string' ? e : name).trim();
@@ -92,7 +90,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
       const validUsers = (users as any[] || []).filter(u => u?.display_name);
 
       if (validUsers.length === 0) {
-        setStep('create'); // TRULY NEW PLAYER -> Go to Registration
+        setStep('create');
         setLoading(false);
         return;
       }
@@ -101,7 +99,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
       const mainRecords = validUsers.filter(u => u.display_name !== `${cleanName}_AUTH`);
       
       const storedPw = authRecord?.password || authRecord?.email || mainRecords[0]?.password || mainRecords[0]?.email;
-      const localPw = localStorage.getItem(`acc_pw_${cleanName.toLowerCase()}`);
+      const localPw = localStorage.getItem(`cfb_pw_${cleanName.toLowerCase()}`);
       const finalPw = localPw || storedPw;
 
       if (finalPw && finalPw.trim().length > 0) {
@@ -112,7 +110,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
       }
     } catch (err) {
       console.error('Lookup error:', err);
-      const localPw = localStorage.getItem(`acc_pw_${cleanName.toLowerCase()}`);
+      const localPw = localStorage.getItem(`cfb_pw_${cleanName.toLowerCase()}`);
       if (localPw) {
         setDbPassword(localPw);
         setStep('login');
@@ -124,7 +122,6 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
     }
   };
 
-  // STEP 2A: RETURNING USER PASSWORD LOGIN
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -136,7 +133,6 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
     }
   };
 
-  // STEP 2B: NEW USER REGISTRATION (Safe fallback execution)
   const handleCreateAccountSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -148,7 +144,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
     setLoading(true);
     const cleanName = name.trim();
     
-    localStorage.setItem(`acc_pw_${cleanName.toLowerCase()}`, cleanPass);
+    localStorage.setItem(`cfb_pw_${cleanName.toLowerCase()}`, cleanPass);
 
     const entriesToCreate = bracketCount === 1 ? [cleanName] : [cleanName, `${cleanName} 2`];
 
@@ -162,19 +158,18 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
         });
 
         if (insErr) {
-          let { error: insErr2 } = await supabase.from('users').insert({
+          await supabase.from('users').insert({
             display_name: entryName,
             is_admin: false,
             bracket_submitted: false,
             email: cleanPass
-          });
-          if (insErr2) {
-            await supabase.from('users').insert({
+          }).catch(() => {
+            return supabase.from('users').insert({
               display_name: entryName,
               is_admin: false,
               bracket_submitted: false
             });
-          }
+          });
         }
 
         await supabase.from('users').insert({
@@ -200,7 +195,6 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
     }
   };
 
-  // STEP 2C: SET PASSWORD FOR EXISTING LEGACY USER
   const handleSetPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -212,7 +206,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
     setLoading(true);
     const cleanName = name.trim();
 
-    localStorage.setItem(`acc_pw_${cleanName.toLowerCase()}`, cleanPass);
+    localStorage.setItem(`cfb_pw_${cleanName.toLowerCase()}`, cleanPass);
 
     try {
       await supabase.from('users').insert({
@@ -222,17 +216,16 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
         password: cleanPass
       });
     } catch (err) {
-      // Ignore database error since localStorage handles it
+      // Ignore
     }
 
     setLoading(false);
     onNameSubmit(cleanName, false, false);
   };
 
-  // STEP 3: ADMIN LOGIN
   const handleAdminSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (name.trim().toLowerCase() === 'scott' && password === 'acc') {
+    if (name.trim().toLowerCase() === 'scott' && password === 'cfb') {
       onNameSubmit('Scott', false, true);
     } else {
       setError('Invalid admin credentials.');
@@ -240,17 +233,20 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-900 via-blue-800 to-blue-900 flex items-center justify-center p-4 font-sans">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 sm:p-8 border-2 border-orange-400">
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-[#0a1128] to-slate-950 flex items-center justify-center p-4 font-sans">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 sm:p-8 border-2 border-amber-400">
         
         {/* Header Title */}
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 bg-blue-600 rounded-full mb-3 shadow-md">
-            <Trophy className="w-7 h-7 sm:w-8 sm:h-8 text-white" />
+          <div className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 bg-amber-500 rounded-full mb-3 shadow-md text-2xl sm:text-3xl">
+            🏈
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 mb-1 tracking-tight">
-            ACC Tournament Pool
+            College Football Playoff
           </h1>
+          <p className="text-amber-700 font-bold uppercase tracking-wider text-xs mb-1">
+            12-Team Bracket Challenge
+          </p>
           <p className="text-gray-600 text-xs sm:text-sm">
             {step === 'admin'
               ? 'Administrator Login'
@@ -283,7 +279,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 font-bold text-base text-center"
+                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-transparent text-gray-900 font-bold text-base text-center"
                   placeholder="e.g. John Smith"
                   autoFocus
                 />
@@ -292,17 +288,16 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
               <button
                 type="submit"
                 disabled={loading || !name.trim()}
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-3 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50 uppercase tracking-wider"
               >
                 {loading ? 'Checking...' : 'Continue'} <ArrowRight className="w-5 h-5" />
               </button>
             </form>
 
-            {/* List of existing registered players */}
             {allPlayers.length > 0 && (
               <div className="pt-4 border-t border-gray-200">
                 <p className="text-xs font-extrabold text-gray-500 uppercase mb-2.5 tracking-wider text-center flex items-center justify-center gap-1.5">
-                  <UserCheck className="w-4 h-4 text-blue-600" />
+                  <UserCheck className="w-4 h-4 text-amber-600" />
                   Registered Players ({allPlayers.length}):
                 </p>
                 <div className="grid grid-cols-2 gap-2 pr-1">
@@ -312,7 +307,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
                       type="button"
                       onClick={() => handleInitialSubmit(p)}
                       disabled={loading}
-                      className="p-3 text-xs sm:text-sm font-bold text-blue-800 bg-blue-50 hover:bg-blue-100 hover:text-blue-950 border border-blue-200 rounded-lg transition-colors text-center truncate shadow-xs active:scale-95 cursor-pointer"
+                      className="p-3 text-xs sm:text-sm font-bold text-slate-900 bg-amber-50/80 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors text-center truncate shadow-xs active:scale-95 cursor-pointer"
                     >
                       {p}
                     </button>
@@ -328,7 +323,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
                 setPassword('');
                 setError('');
               }}
-              className="w-full mt-2 text-xs font-bold text-blue-600 hover:underline block text-center"
+              className="w-full mt-2 text-xs font-bold text-amber-700 hover:underline block text-center"
             >
               Admin Login
             </button>
@@ -349,7 +344,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-10 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 font-bold text-gray-900"
+                  className="w-full pl-10 pr-10 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-amber-500 font-bold text-gray-900"
                   placeholder="Enter your password"
                   autoFocus
                 />
@@ -366,7 +361,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
             <button
               type="submit"
               disabled={loading || !password}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
+              className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-3 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 uppercase tracking-wider"
             >
               {loading ? 'Verifying...' : 'Unlock My Bracket'} <ShieldCheck className="w-5 h-5" />
             </button>
@@ -384,9 +379,9 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
         {/* STEP 2B: NEW USER REGISTRATION */}
         {step === 'create' && (
           <form onSubmit={handleCreateAccountSubmit} className="space-y-4">
-            <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-center">
-              <span className="text-[11px] font-bold text-blue-600 uppercase">New Player Name</span>
-              <div className="text-base font-black text-blue-950">{name}</div>
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-center">
+              <span className="text-[11px] font-bold text-amber-700 uppercase">New Player Name</span>
+              <div className="text-base font-black text-slate-950">{name}</div>
             </div>
 
             <div>
@@ -400,7 +395,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-10 py-2.5 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 font-bold text-gray-900 text-sm"
+                  className="w-full pl-9 pr-10 py-2.5 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-amber-500 font-bold text-gray-900 text-sm"
                   placeholder="Min. 3 characters"
                   autoFocus
                 />
@@ -425,7 +420,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 font-bold text-gray-900 text-sm"
+                  className="w-full pl-9 pr-4 py-2.5 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-amber-500 font-bold text-gray-900 text-sm"
                   placeholder="Re-enter password"
                 />
               </div>
@@ -441,11 +436,11 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
                   onClick={() => setBracketCount(1)}
                   className={`p-3 border-2 rounded-xl text-center transition-all flex flex-col items-center ${
                     bracketCount === 1
-                      ? 'border-blue-600 bg-blue-50 text-blue-900 shadow-sm'
+                      ? 'border-amber-500 bg-amber-50 text-slate-950 font-bold shadow-sm'
                       : 'border-gray-200 hover:border-gray-300 text-gray-600 bg-white'
                   }`}
                 >
-                  <Users className="w-5 h-5 mb-0.5" />
+                  <Users className="w-5 h-5 mb-0.5 text-amber-600" />
                   <span className="font-bold text-xs sm:text-sm">1 Bracket</span>
                   <span className="text-[11px] font-semibold text-gray-500">$5.00</span>
                 </button>
@@ -455,13 +450,13 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
                   onClick={() => setBracketCount(2)}
                   className={`p-3 border-2 rounded-xl text-center transition-all flex flex-col items-center ${
                     bracketCount === 2
-                      ? 'border-orange-500 bg-orange-50 text-orange-950 shadow-sm'
+                      ? 'border-amber-500 bg-amber-100/70 text-slate-950 font-bold shadow-sm'
                       : 'border-gray-200 hover:border-gray-300 text-gray-600 bg-white'
                   }`}
                 >
-                  <Layers className="w-5 h-5 mb-0.5 text-orange-500" />
+                  <Layers className="w-5 h-5 mb-0.5 text-amber-600" />
                   <span className="font-bold text-xs sm:text-sm">2 Brackets</span>
-                  <span className="text-[11px] font-extrabold text-orange-600">$10.00</span>
+                  <span className="text-[11px] font-extrabold text-amber-700">$10.00</span>
                 </button>
               </div>
             </div>
@@ -469,7 +464,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
             <button
               type="submit"
               disabled={loading || !password || !confirmPassword}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-2"
+              className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-3 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-2 uppercase tracking-wider"
             >
               {loading ? 'Creating Account...' : 'Create Account & Start Picks'}
               <ArrowRight className="w-4 h-4" />
@@ -488,8 +483,8 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
         {/* STEP 2C: SET PASSWORD FOR EXISTING USER */}
         {step === 'set-pw' && (
           <form onSubmit={handleSetPasswordSubmit} className="space-y-4">
-            <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-center text-xs text-blue-900 font-medium">
-              Please create a password for your account to secure your bracket picks.
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-center text-xs text-slate-900 font-medium">
+              Please create a password for your account to secure your playoff picks.
             </div>
 
             <div>
@@ -503,7 +498,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-10 py-2.5 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 font-bold text-gray-900 text-sm"
+                  className="w-full pl-9 pr-10 py-2.5 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-amber-500 font-bold text-gray-900 text-sm"
                   placeholder="Min. 3 characters"
                   autoFocus
                 />
@@ -528,7 +523,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 font-bold text-gray-900 text-sm"
+                  className="w-full pl-9 pr-4 py-2.5 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-amber-500 font-bold text-gray-900 text-sm"
                   placeholder="Re-enter password"
                 />
               </div>
@@ -537,7 +532,7 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
             <button
               type="submit"
               disabled={loading || !password || !confirmPassword}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-3 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 uppercase tracking-wider"
             >
               {loading ? 'Saving...' : 'Save Password & Enter'}
             </button>
@@ -585,17 +580,17 @@ export default function NameEntry({ onNameSubmit, isLocked }: NameEntryProps) {
             <button
               type="button"
               onClick={resetForm}
-              className="w-full text-xs text-blue-600 font-bold mt-2 hover:underline block text-center"
+              className="w-full text-xs text-amber-700 font-bold mt-2 hover:underline block text-center"
             >
               ← Back to Player Login
             </button>
           </form>
         )}
 
-        <div className="mt-6 p-3.5 bg-blue-50 rounded-xl border border-blue-100 text-center">
-          <p className="text-xs text-blue-900 font-bold mb-0.5">Entry Fee: $5.00 per bracket</p>
-          <p className="text-[11px] text-blue-700">
-            Maximum 2 brackets per player. Submit your picks before the deadline!
+        <div className="mt-6 p-3.5 bg-amber-50 rounded-xl border border-amber-200 text-center">
+          <p className="text-xs text-slate-900 font-bold mb-0.5">Entry Fee: $5.00 per bracket</p>
+          <p className="text-[11px] text-amber-800">
+            Maximum 2 brackets per player. Submit your picks before kickoff!
           </p>
         </div>
 
