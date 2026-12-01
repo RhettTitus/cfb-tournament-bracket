@@ -1,25 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { supabase, TournamentSettings, Team, Game } from '../lib/supabase';
-import { Settings, Save, Calendar, Edit2, Users, Trash2, AlertTriangle, RefreshCw, Trophy, CheckCircle, Lock } from 'lucide-react';
 
 interface AdminSettingsProps {
   isAdmin: boolean;
 }
 
+// 12-Team CFP Advancement Logic
 const ADVANCEMENT_MAP: Record<string, { nextRound: number; nextGameNumber: number; slot: 'team1_id' | 'team2_id' }> = {
-  '1-1': { nextRound: 2, nextGameNumber: 1, slot: 'team2_id' },
-  '1-2': { nextRound: 2, nextGameNumber: 2, slot: 'team2_id' },
-  '1-3': { nextRound: 2, nextGameNumber: 4, slot: 'team2_id' },
-  '2-1': { nextRound: 3, nextGameNumber: 1, slot: 'team2_id' },
-  '2-2': { nextRound: 3, nextGameNumber: 2, slot: 'team2_id' },
-  '2-3': { nextRound: 3, nextGameNumber: 3, slot: 'team2_id' },
-  '2-4': { nextRound: 3, nextGameNumber: 4, slot: 'team2_id' },
-  '3-1': { nextRound: 4, nextGameNumber: 1, slot: 'team1_id' },
-  '3-2': { nextRound: 4, nextGameNumber: 1, slot: 'team2_id' },
-  '3-3': { nextRound: 4, nextGameNumber: 2, slot: 'team1_id' },
-  '3-4': { nextRound: 4, nextGameNumber: 2, slot: 'team2_id' },
-  '4-1': { nextRound: 5, nextGameNumber: 1, slot: 'team1_id' },
-  '4-2': { nextRound: 5, nextGameNumber: 1, slot: 'team2_id' },
+  '1-1': { nextRound: 2, nextGameNumber: 1, slot: 'team2_id' }, // Winner 8/9 -> plays #1 in QF1
+  '1-2': { nextRound: 2, nextGameNumber: 2, slot: 'team2_id' }, // Winner 5/12 -> plays #4 in QF2
+  '1-3': { nextRound: 2, nextGameNumber: 3, slot: 'team2_id' }, // Winner 6/11 -> plays #3 in QF3
+  '1-4': { nextRound: 2, nextGameNumber: 4, slot: 'team2_id' }, // Winner 7/10 -> plays #2 in QF4
+  '2-1': { nextRound: 3, nextGameNumber: 1, slot: 'team1_id' }, // QF1 -> Semi 1
+  '2-2': { nextRound: 3, nextGameNumber: 1, slot: 'team2_id' }, // QF2 -> Semi 1
+  '2-3': { nextRound: 3, nextGameNumber: 2, slot: 'team1_id' }, // QF3 -> Semi 2
+  '2-4': { nextRound: 3, nextGameNumber: 2, slot: 'team2_id' }, // QF4 -> Semi 2
+  '3-1': { nextRound: 4, nextGameNumber: 1, slot: 'team1_id' }, // Semi 1 -> Championship
+  '3-2': { nextRound: 4, nextGameNumber: 1, slot: 'team2_id' }, // Semi 2 -> Championship
 };
 
 export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
@@ -37,8 +34,6 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
   const [editingWinner, setEditingWinner] = useState('');
   const [players, setPlayers] = useState<any[]>([]);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [seedsSaved, setSeedsSaved] = useState(false);
-  const [bracketGenerated, setBracketGenerated] = useState(false);
   const [tiebreakerScore, setTiebreakerScore] = useState<number | ''>('');
 
   useEffect(() => {
@@ -73,9 +68,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
 
       const uniqueGameMap = new Map<string, Game>();
       (gamesRes.data || []).forEach((g) => uniqueGameMap.set(`${g.round}-${g.game_number}`, g));
-      const uniqueGames = Array.from(uniqueGameMap.values());
-      setGames(uniqueGames);
-      setBracketGenerated(uniqueGames.length > 0);
+      setGames(Array.from(uniqueGameMap.values()));
 
       setPlayers(playersRes.data || []);
     } catch (error) {
@@ -87,10 +80,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
   };
 
   const handleSaveSettings = async () => {
-    if (!isAdmin || !settings) {
-      setMessage('Only administrators can update settings');
-      return;
-    }
+    if (!isAdmin || !settings) return;
     setSaving(true);
     try {
       await supabase.from('tournament_settings').update({ banner_year: bannerYear, deadline: new Date(deadline).toISOString() }).eq('id', settings.id);
@@ -111,8 +101,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
         const rankValue = rank === '' ? null : Number(rank);
         if (rankValue !== null) await supabase.from('teams').update({ rank: rankValue }).eq('id', teamId);
       }
-      setMessage('All team seeds saved successfully!');
-      setSeedsSaved(true);
+      setMessage('All 12 seeds saved successfully!');
       await loadData();
     } catch (error) {
       setMessage('Error saving team seeds');
@@ -125,34 +114,38 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
     setSaving(true);
     try {
       const rankedTeams = teams.filter((t) => t.rank).sort((a, b) => (Number(a.rank) || 0) - (Number(b.rank) || 0));
-      if (rankedTeams.length < 15) {
-        setMessage(`Requires 15 ranked teams. Only ${rankedTeams.length} assigned.`);
+      if (rankedTeams.length < 12) {
+        setMessage(`Requires 12 seeded teams. Only ${rankedTeams.length} ranked.`);
         setSaving(false);
         return;
       }
 
       await supabase.from('games').delete().neq('id', '00000000-0000-0000-0000-000000000000');
 
+      // 12-Team CFP Structure: 11 games total
       const allGames = [
-        { round: 1, game_number: 1, team1_id: rankedTeams[9].id, team2_id: rankedTeams[14].id, winner_id: null },
-        { round: 1, game_number: 2, team1_id: rankedTeams[10].id, team2_id: rankedTeams[13].id, winner_id: null },
-        { round: 1, game_number: 3, team1_id: rankedTeams[11].id, team2_id: rankedTeams[12].id, winner_id: null },
-        { round: 2, game_number: 1, team1_id: rankedTeams[6].id, team2_id: null, winner_id: null },
-        { round: 2, game_number: 2, team1_id: rankedTeams[5].id, team2_id: null, winner_id: null },
-        { round: 2, game_number: 3, team1_id: rankedTeams[7].id, team2_id: rankedTeams[8].id, winner_id: null },
-        { round: 2, game_number: 4, team1_id: rankedTeams[4].id, team2_id: null, winner_id: null },
-        { round: 3, game_number: 1, team1_id: rankedTeams[1].id, team2_id: null, winner_id: null },
-        { round: 3, game_number: 2, team1_id: rankedTeams[2].id, team2_id: null, winner_id: null },
-        { round: 3, game_number: 3, team1_id: rankedTeams[0].id, team2_id: null, winner_id: null },
-        { round: 3, game_number: 4, team1_id: rankedTeams[3].id, team2_id: null, winner_id: null },
+        // Round 1: Campus Matchups
+        { round: 1, game_number: 1, team1_id: rankedTeams[7].id, team2_id: rankedTeams[8].id, winner_id: null },   // #8 vs #9
+        { round: 1, game_number: 2, team1_id: rankedTeams[4].id, team2_id: rankedTeams[11].id, winner_id: null },  // #5 vs #12
+        { round: 1, game_number: 3, team1_id: rankedTeams[5].id, team2_id: rankedTeams[10].id, winner_id: null },  // #6 vs #11
+        { round: 1, game_number: 4, team1_id: rankedTeams[6].id, team2_id: rankedTeams[9].id, winner_id: null },   // #7 vs #10
+
+        // Round 2: Quarterfinals (NY6 Bowls) - Top 4 seeds have byes
+        { round: 2, game_number: 1, team1_id: rankedTeams[0].id, team2_id: null, winner_id: null }, // #1 vs Winner 8/9
+        { round: 2, game_number: 2, team1_id: rankedTeams[3].id, team2_id: null, winner_id: null }, // #4 vs Winner 5/12
+        { round: 2, game_number: 3, team1_id: rankedTeams[2].id, team2_id: null, winner_id: null }, // #3 vs Winner 6/11
+        { round: 2, game_number: 4, team1_id: rankedTeams[1].id, team2_id: null, winner_id: null }, // #2 vs Winner 7/10
+
+        // Round 3: Semifinals
+        { round: 3, game_number: 1, team1_id: null, team2_id: null, winner_id: null },
+        { round: 3, game_number: 2, team1_id: null, team2_id: null, winner_id: null },
+
+        // Round 4: National Championship
         { round: 4, game_number: 1, team1_id: null, team2_id: null, winner_id: null },
-        { round: 4, game_number: 2, team1_id: null, team2_id: null, winner_id: null },
-        { round: 5, game_number: 1, team1_id: null, team2_id: null, winner_id: null },
       ];
 
       await supabase.from('games').insert(allGames);
-      setMessage('ACC bracket generated cleanly with exactly 14 tournament games!');
-      setBracketGenerated(true);
+      setMessage('12-team CFP bracket generated with 11 games!');
       await loadData();
     } catch (error) {
       setMessage('Error generating bracket');
@@ -185,7 +178,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
         }
       }
 
-      if (game.round === 5 && tiebreakerScore !== '' && settings) {
+      if (game.round === 4 && tiebreakerScore !== '' && settings) {
         await supabase.from('tournament_settings').update({ tiebreaker_score: tiebreakerScore }).eq('id', settings.id);
       }
 
@@ -200,16 +193,16 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
     }
   };
 
-  const handleDeletePlayer = async (playerId: string, playerName: string, isPlayerAdmin: boolean) => {
-    if (!confirm(`Are you sure you want to delete ${playerName}?`)) return;
+  const handleDeletePlayer = async (playerId: string, playerName: string) => {
+    if (!confirm(`Delete ${playerName}?`)) return;
     try {
       await supabase.from('picks').delete().eq('user_name', playerName);
       await supabase.from('payments').delete().eq('user_name', playerName);
       await supabase.from('users').delete().eq('id', playerId);
-      setMessage(`Player "${playerName}" deleted successfully.`);
+      setMessage(`Player "${playerName}" deleted.`);
       await loadData();
     } catch (error) {
-      setMessage(`Error deleting player.`);
+      setMessage('Error deleting player.');
     }
   };
 
@@ -241,19 +234,17 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
     );
   }
 
-  if (loading) {
-    return <div className="flex justify-center items-center h-96 text-gray-600 font-semibold">Loading settings...</div>;
-  }
+  if (loading) return <div className="flex justify-center items-center h-96 text-gray-600 font-semibold">Loading settings...</div>;
 
   const selectedSeeds = Object.values(bulkRanks).filter((r) => r !== '');
 
   return (
     <div className="p-4 sm:p-6 max-w-6xl mx-auto font-sans">
       <div className="flex gap-2 mb-6 flex-wrap">
-        <button onClick={() => setActiveTab('settings')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'settings' ? 'bg-blue-600 text-white shadow' : 'bg-gray-200 text-gray-800'}`}>Settings</button>
-        <button onClick={() => setActiveTab('teams')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'teams' ? 'bg-blue-600 text-white shadow' : 'bg-gray-200 text-gray-800'}`}>Teams</button>
-        <button onClick={() => setActiveTab('games')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'games' ? 'bg-blue-600 text-white shadow' : 'bg-gray-200 text-gray-800'}`}>Games</button>
-        <button onClick={() => setActiveTab('players')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'players' ? 'bg-blue-600 text-white shadow' : 'bg-gray-200 text-gray-800'}`}>Players</button>
+        <button onClick={() => setActiveTab('settings')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'settings' ? 'bg-amber-500 text-slate-950 font-black shadow' : 'bg-gray-200 text-gray-800'}`}>Settings</button>
+        <button onClick={() => setActiveTab('teams')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'teams' ? 'bg-amber-500 text-slate-950 font-black shadow' : 'bg-gray-200 text-gray-800'}`}>Teams</button>
+        <button onClick={() => setActiveTab('games')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'games' ? 'bg-amber-500 text-slate-950 font-black shadow' : 'bg-gray-200 text-gray-800'}`}>Games</button>
+        <button onClick={() => setActiveTab('players')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'players' ? 'bg-amber-500 text-slate-950 font-black shadow' : 'bg-gray-200 text-gray-800'}`}>Players</button>
         <button onClick={() => setActiveTab('reset')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'reset' ? 'bg-red-600 text-white shadow' : 'bg-gray-200 text-gray-800'}`}>Reset</button>
       </div>
 
@@ -262,16 +253,16 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       {activeTab === 'settings' && (
         <div className="bg-white rounded-xl shadow-md p-6 space-y-6 text-gray-900">
           <div><label className="block text-sm font-bold mb-2">Tournament Year</label><input type="text" value={bannerYear} onChange={(e) => setBannerYear(e.target.value)} className="w-full px-4 py-2 border-2 rounded-lg" /></div>
-          <div><label className="block text-sm font-bold mb-2">Deadline</label><input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} className="w-full px-4 py-2 border-2 rounded-lg" /></div>
-          <button onClick={handleSaveSettings} className="w-full bg-blue-600 text-white font-bold py-3 rounded-lg">Save Settings</button>
+          <div><label className="block text-sm font-bold mb-2">First Round Kickoff Deadline</label><input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} className="w-full px-4 py-2 border-2 rounded-lg" /></div>
+          <button onClick={handleSaveSettings} className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-3 rounded-lg">Save Settings</button>
         </div>
       )}
 
       {activeTab === 'teams' && (
         <div className="bg-white rounded-xl shadow-md p-6 text-gray-900">
           <div className="flex gap-3 flex-wrap mb-4">
-            <button onClick={handleSaveAllRanks} className="flex-1 font-bold py-3 bg-blue-600 text-white rounded-lg">Save All Seeds</button>
-            <button onClick={handleGenerateBracket} className="flex-1 font-bold py-3 bg-green-600 text-white rounded-lg">Generate 14-Game Bracket</button>
+            <button onClick={handleSaveAllRanks} className="flex-1 font-bold py-3 bg-blue-600 text-white rounded-lg">Save 12 Seeds</button>
+            <button onClick={handleGenerateBracket} className="flex-1 font-bold py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-lg">Generate 11-Game CFP Bracket</button>
           </div>
           <table className="w-full border-collapse">
             <tbody>
@@ -285,10 +276,10 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
                       className="px-2 py-1 border rounded font-bold"
                     >
                       <option value="">-</option>
-                      {Array.from({ length: 15 }, (_, i) => i + 1).map((n) => {
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => {
                         const isSelectedElsewhere = selectedSeeds.includes(n) && bulkRanks[team.id] !== n;
                         if (isSelectedElsewhere) return null;
-                        return <option key={n} value={n}>{n}</option>;
+                        return <option key={n} value={n}>Seed #{n}</option>;
                       })}
                     </select>
                   </td>
@@ -310,9 +301,15 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
               <div key={game.id} className="border-2 rounded-lg p-4 mb-4">
                 <div className="flex justify-between items-center mb-3">
                   <span className="font-bold">
-                    {game.round === 5 ? 'Championship Game (Round 5)' : `Round ${game.round} - Game ${game.game_number}`}
+                    {game.round === 4
+                      ? 'National Championship Game'
+                      : game.round === 3
+                      ? `Semifinal Game ${game.game_number}`
+                      : game.round === 2
+                      ? `Quarterfinal Game ${game.game_number}`
+                      : `First Round Game ${game.game_number}`}
                   </span>
-                  <button onClick={() => { setEditingGameId(game.id); setEditingWinner(game.winner_id || ''); }} className="px-3 py-1 bg-blue-100 text-blue-800 rounded font-bold">Edit</button>
+                  <button onClick={() => { setEditingGameId(game.id); setEditingWinner(game.winner_id || ''); }} className="px-3 py-1 bg-amber-100 text-amber-900 rounded font-bold">Edit</button>
                 </div>
 
                 {editingGameId === game.id ? (
@@ -326,14 +323,14 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
                       <button onClick={() => handleSaveWinner(game)} className="px-4 py-2 bg-green-600 text-white rounded-lg font-bold">Save</button>
                     </div>
 
-                    {game.round === 5 && (
+                    {game.round === 4 && (
                       <div className="pt-2 border-t">
                         <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Championship Final Score (Tiebreaker):</label>
                         <input
                           type="number"
                           value={tiebreakerScore}
                           onChange={(e) => setTiebreakerScore(e.target.value === '' ? '' : parseInt(e.target.value))}
-                          placeholder="e.g. 145"
+                          placeholder="e.g. 58"
                           className="w-full border-2 p-2 rounded-lg font-bold"
                         />
                       </div>
@@ -351,11 +348,6 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
                         <span>🏆 Winner: {winnerTeam.name}</span>
                       </div>
                     )}
-                    {game.round === 5 && tiebreakerScore !== '' && (
-                      <div className="mt-1 text-xs font-bold text-blue-700 bg-blue-50 px-3 py-1.5 rounded">
-                        <span>🎯 Tiebreaker Actual Score: {tiebreakerScore} pts</span>
-                      </div>
-                    )}
                   </div>
                 )}
               </div>
@@ -371,7 +363,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
               <span className="font-bold">{p.display_name}</span>
               <div className="flex gap-2">
                 <button onClick={async () => { await supabase.from('users').update({ password: null }).eq('display_name', p.display_name); setMessage('Password Reset'); }} className="bg-amber-100 px-3 py-1.5 rounded-lg text-xs font-bold text-amber-800">Reset PW</button>
-                <button onClick={() => handleDeletePlayer(p.id, p.display_name, p.is_admin)} className="bg-red-100 px-3 py-1.5 rounded-lg text-xs font-bold text-red-800">Delete</button>
+                <button onClick={() => handleDeletePlayer(p.id, p.display_name)} className="bg-red-100 px-3 py-1.5 rounded-lg text-xs font-bold text-red-800">Delete</button>
               </div>
             </div>
           ))}
@@ -380,7 +372,11 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
 
       {activeTab === 'reset' && (
         <div className="bg-white rounded-xl shadow-md p-6">
-          {!confirmReset ? <button onClick={() => setConfirmReset(true)} className="w-full bg-red-600 text-white font-bold py-3 rounded-lg">Reset Tournament Data</button> : <button onClick={handleResetTournament} className="w-full bg-red-800 text-white font-bold py-3 rounded-lg">Confirm Delete Everything</button>}
+          {!confirmReset ? (
+            <button onClick={() => setConfirmReset(true)} className="w-full bg-red-600 text-white font-bold py-3 rounded-lg">Reset Tournament Data</button>
+          ) : (
+            <button onClick={handleResetTournament} className="w-full bg-red-800 text-white font-bold py-3 rounded-lg">Confirm Delete Everything</button>
+          )}
         </div>
       )}
     </div>
