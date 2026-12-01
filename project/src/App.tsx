@@ -1,4 +1,3 @@
-import accLogo from './ACCTournament.png';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase, TournamentSettings } from './lib/supabase';
 import NameEntry from './components/NameEntry';
@@ -25,7 +24,6 @@ export default function App() {
     }
   }, [isLocked]);
 
-  // Load user brackets from database when logged in
   const loadUserEntriesFromDb = async (cleanBase: string) => {
     try {
       const entry1 = cleanBase;
@@ -44,8 +42,8 @@ export default function App() {
       }
 
       setUserEntries(entries);
-      localStorage.setItem('acc_bracket_base_user', cleanBase);
-      localStorage.setItem('acc_bracket_user_entries', JSON.stringify(entries));
+      localStorage.setItem('cfb_bracket_base_user', cleanBase);
+      localStorage.setItem('cfb_bracket_user_entries', JSON.stringify(entries));
     } catch (err) {
       console.error('Error loading user entries:', err);
       setUserEntries([cleanBase]);
@@ -95,16 +93,14 @@ export default function App() {
     }
   }, [settings]);
 
-  // Handle user completing NameEntry login / registration or Admin login
   const handleNameSubmit = async (selectedName: string, isNew: boolean = false, isAdminLogin: boolean = false) => {
     const cleanBase = selectedName.replace(/\s+(1|2)$/, '').trim();
     setBaseUserName(cleanBase);
     setIsReturningUser(!isNew);
     setIsAdmin(isAdminLogin);
 
-    localStorage.setItem('acc_bracket_is_admin', String(isAdminLogin));
+    localStorage.setItem('cfb_bracket_is_admin', String(isAdminLogin));
     
-    // Auto-create player profile for Admin (Scott) so he can enter/submit a bracket too
     if (isAdminLogin) {
       try {
         const { data: existingAdmin } = await supabase
@@ -163,7 +159,7 @@ export default function App() {
 
       const updated = [entry1, entry2];
       setUserEntries(updated);
-      localStorage.setItem('acc_bracket_user_entries', JSON.stringify(updated));
+      localStorage.setItem('cfb_bracket_user_entries', JSON.stringify(updated));
     } catch (err) {
       console.error('Error adding second bracket:', err);
     }
@@ -173,13 +169,12 @@ export default function App() {
     setBaseUserName(null);
     setUserEntries([]);
     setIsAdmin(false);
-    localStorage.removeItem('acc_bracket_base_user');
-    localStorage.removeItem('acc_bracket_user');
-    localStorage.removeItem('acc_bracket_user_entries');
-    localStorage.removeItem('acc_bracket_is_admin');
+    localStorage.removeItem('cfb_bracket_base_user');
+    localStorage.removeItem('cfb_bracket_user');
+    localStorage.removeItem('cfb_bracket_user_entries');
+    localStorage.removeItem('cfb_bracket_is_admin');
   };
 
-  // If not logged in, ALWAYS show NameEntry (Login / Register / Password Screen)
   if (!baseUserName || userEntries.length === 0) {
     return <NameEntry onNameSubmit={handleNameSubmit} isLocked={isLocked} />;
   }
@@ -188,50 +183,46 @@ export default function App() {
   const hasMultipleEntries = userEntries.length >= 2;
 
   return (
-    <div className="min-h-screen bg-[#003ca6] text-white flex flex-col font-sans print:bg-white print:text-black">
+    <div className="min-h-screen bg-[#070d1e] text-white flex flex-col font-sans print:bg-white print:text-black">
       
       {/* HEADER */}
-      <header className="relative bg-[#003ca6] text-white shadow-xl overflow-hidden border-b-4 border-orange-500 print:hidden">
+      <header className="relative bg-[#0a1128] text-white shadow-xl overflow-hidden border-b-4 border-amber-500 print:hidden">
         <div className="relative max-w-7xl mx-auto px-4 py-4 sm:py-5">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-6">
             
-            {/* Logo */}
-            <div className="flex-shrink-0 bg-white rounded-xl shadow-lg p-2 border-2 border-orange-400 flex items-center justify-center h-20 sm:h-24 px-3">
-              <img
-                src={accLogo}
-                alt="ACC Tournament Logo"
-                className="h-full w-auto object-contain rounded-lg"
-              />
+            {/* Logo / Badge */}
+            <div className="flex-shrink-0 bg-slate-900 rounded-xl shadow-lg p-2.5 border-2 border-amber-400 flex items-center justify-center h-20 sm:h-24 px-4 text-center">
+              <span className="text-3xl sm:text-4xl">🏈</span>
             </div>
 
             {/* Title & Welcome */}
             <div className="flex-1 flex flex-col items-center text-center justify-center px-2">
-              <div className="text-orange-300 font-extrabold tracking-[0.2em] text-xs sm:text-sm uppercase drop-shadow-sm font-['Barlow_Condensed'] mb-0.5">
-                {currentYear} T. ROWE PRICE
+              <div className="text-amber-400 font-extrabold tracking-[0.25em] text-xs sm:text-sm uppercase drop-shadow-sm font-['Barlow_Condensed'] mb-0.5">
+                {currentYear} OFFICIAL 12-TEAM TOURNAMENT
               </div>
 
               <div className="flex flex-col leading-[0.92] tracking-tight font-['Bebas_Neue']">
                 <span className="text-2xl sm:text-3xl md:text-4xl text-white uppercase drop-shadow-md">
-                  ACC MEN'S BASKETBALL
+                  COLLEGE FOOTBALL PLAYOFF
                 </span>
-                <span className="text-3xl sm:text-4xl md:text-5xl text-white uppercase tracking-normal drop-shadow-lg mt-0.5">
-                  TOURNAMENT
+                <span className="text-3xl sm:text-4xl md:text-5xl text-amber-400 uppercase tracking-normal drop-shadow-lg mt-0.5">
+                  BRACKET CHALLENGE
                 </span>
               </div>
 
-              <div className="mt-2.5 inline-flex items-center px-4 py-1 rounded-full bg-white/15 border border-white/25 backdrop-blur-sm text-base sm:text-lg font-bold text-blue-50 shadow-inner">
+              <div className="mt-2.5 inline-flex items-center px-4 py-1 rounded-full bg-white/10 border border-white/20 backdrop-blur-sm text-base sm:text-lg font-bold text-slate-100 shadow-inner">
                 {isReturningUser ? 'Welcome Back,' : 'Welcome,'}&nbsp;
-                <span className="font-black text-white">{baseUserName}</span>!
+                <span className="font-black text-amber-400">{baseUserName}</span>!
               </div>
             </div>
 
-            {/* Switch User / Log Out Button */}
+            {/* Switch User Button */}
             <div className="flex-shrink-0 flex items-center justify-center">
               <button
                 onClick={handleLogout}
                 className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/30 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold backdrop-blur-sm transition-all shadow hover:shadow-md active:scale-95 whitespace-nowrap font-['Barlow_Condensed'] uppercase tracking-wider"
               >
-                <User className="w-4 h-4 text-orange-300" />
+                <User className="w-4 h-4 text-amber-400" />
                 Switch User
               </button>
             </div>
@@ -241,10 +232,10 @@ export default function App() {
           {/* Countdown Timer */}
           {settings && (
             <div className="mt-3.5 flex items-center justify-center gap-2.5 flex-wrap">
-              <span className="text-xs sm:text-sm font-extrabold text-orange-300 tracking-wider uppercase drop-shadow-sm font-['Barlow_Condensed']">
+              <span className="text-xs sm:text-sm font-extrabold text-amber-300 tracking-wider uppercase drop-shadow-sm font-['Barlow_Condensed']">
                 (countdown until brackets are locked)
               </span>
-              <div className="backdrop-blur-md bg-black/35 border border-white/20 px-3.5 py-1 rounded-2xl shadow-inner inline-block">
+              <div className="backdrop-blur-md bg-black/40 border border-white/20 px-3.5 py-1 rounded-2xl shadow-inner inline-block">
                 <CountdownTimer
                   deadline={settings.deadline}
                   onExpire={handleExpire}
@@ -263,11 +254,11 @@ export default function App() {
               onClick={() => setActiveTab('bracket')}
               className={`flex items-center gap-2 px-5 py-3 font-bold text-base uppercase tracking-wider transition-all border-b-2 whitespace-nowrap ${
                 activeTab === 'bracket'
-                  ? 'border-blue-700 text-[#0038b8] bg-blue-50/50'
+                  ? 'border-amber-600 text-amber-700 bg-amber-50/60'
                   : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
               }`}
             >
-              <Trophy className="w-4 h-4 text-orange-500" />
+              <Trophy className="w-4 h-4 text-amber-600" />
               My Bracket{userEntries.length > 1 ? 's' : ''} ({userEntries.length})
             </button>
 
@@ -316,11 +307,9 @@ export default function App() {
       <main className="max-w-7xl mx-auto py-6 px-4 flex-1 w-full text-slate-900 print:p-0 print:m-0 print:max-w-none">
         {activeTab === 'bracket' && (
           <div className="space-y-12 print:space-y-0">
-            
-            {/* Quick jump navigation */}
             {hasMultipleEntries && (
               <div className="bg-[#0b1b3d] border border-blue-900/80 rounded-xl p-3 flex items-center justify-between gap-3 text-white print:hidden">
-                <span className="text-xs sm:text-sm font-bold text-orange-300 uppercase tracking-wider">
+                <span className="text-xs sm:text-sm font-bold text-amber-300 uppercase tracking-wider">
                   You have 2 Bracket Entries:
                 </span>
                 <div className="flex gap-2 flex-wrap">
@@ -335,7 +324,7 @@ export default function App() {
                   ))}
                   <a
                     href="#overlap-bracket"
-                    className="px-3 py-1 bg-orange-500 hover:bg-orange-600 rounded-lg text-xs font-black transition-colors flex items-center gap-1 text-white shadow"
+                    className="px-3 py-1 bg-amber-500 hover:bg-amber-600 rounded-lg text-xs font-black transition-colors flex items-center gap-1 text-slate-950 shadow"
                   >
                     <Layers className="w-3 h-3" /> Jump to Overlap Bracket
                   </a>
@@ -343,7 +332,6 @@ export default function App() {
               </div>
             )}
 
-            {/* Render Bracket #1 and Bracket #2 */}
             {userEntries.map((entryName, idx) => (
               <Bracket
                 key={entryName}
@@ -357,7 +345,6 @@ export default function App() {
               />
             ))}
 
-            {/* 3RD BRACKET: OVERLAP BRACKET AT BOTTOM */}
             {hasMultipleEntries && (
               <OverlapBracket
                 entry1={userEntries[0]}
@@ -366,20 +353,18 @@ export default function App() {
               />
             )}
 
-            {/* Add 2nd Bracket Button */}
             {!hasMultipleEntries && (!isLocked || isAdmin) && (
-              <div className="text-center p-6 bg-[#0b1b3d] border-2 border-dashed border-orange-400/60 rounded-2xl print:hidden">
+              <div className="text-center p-6 bg-[#0b1b3d] border-2 border-dashed border-amber-400/60 rounded-2xl print:hidden">
                 <h3 className="text-lg font-bold text-white mb-1">Want to enter a second bracket?</h3>
-                <p className="text-xs text-blue-200 mb-4">You can enter up to 2 brackets ($5.00 each) before the deadline.</p>
+                <p className="text-xs text-blue-200 mb-4">You can enter up to 2 brackets ($5.00 each) before kickoff.</p>
                 <button
                   onClick={handleAddSecondBracket}
-                  className="px-6 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-black text-sm uppercase tracking-wider rounded-xl transition-all shadow-lg inline-flex items-center gap-2"
+                  className="px-6 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-sm uppercase tracking-wider rounded-xl transition-all shadow-lg inline-flex items-center gap-2"
                 >
                   <PlusCircle className="w-4 h-4" /> Add 2nd Bracket
                 </button>
               </div>
             )}
-
           </div>
         )}
 
@@ -389,10 +374,10 @@ export default function App() {
       </main>
 
       {/* FOOTER */}
-      <footer className="bg-slate-900 text-white py-5 border-t border-slate-800 mt-auto font-['Barlow_Condensed'] print:hidden">
+      <footer className="bg-slate-950 text-white py-5 border-t border-slate-800 mt-auto font-['Barlow_Condensed'] print:hidden">
         <div className="max-w-7xl mx-auto px-4 text-center">
           <p className="text-slate-400 text-sm sm:text-base uppercase tracking-wider">
-            ACC Men's Basketball Tournament {settings?.banner_year || new Date().getFullYear()} | Entry Fee: $5.00 per bracket | Maximum 2 entries per player
+            College Football Playoff {settings?.banner_year || new Date().getFullYear()} | Entry Fee: $5.00 per bracket | Maximum 2 entries per player
           </p>
         </div>
       </footer>
