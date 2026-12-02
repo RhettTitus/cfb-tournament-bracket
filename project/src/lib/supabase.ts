@@ -1,8 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 
-// Hardcoded to prevent environment variable mismatch issues on Vercel
 const supabaseUrl = 'https://ugkrwpktydzwgnazqrim.supabase.co';
-const supabaseAnonKey = 'sb_publishable_0nptpd5QrgFgdwZ3aEnjsg_dmPeQVdy';
+// Use your traditional 'anon' key starting with 'eyJ...' here:
+const supabaseAnonKey = 'eyJhbGciOi...'; 
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
