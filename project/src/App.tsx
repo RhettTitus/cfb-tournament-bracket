@@ -44,7 +44,7 @@ export default function App() {
       setUserEntries(entries);
       localStorage.setItem('cfb_bracket_base_user', cleanBase);
       localStorage.setItem('cfb_bracket_user_entries', JSON.stringify(entries));
-    } catch (err) {
+    } catch {
       setUserEntries([cleanBase]);
     }
   };
@@ -96,7 +96,7 @@ export default function App() {
     setIsAdmin(isAdminLogin);
 
     localStorage.setItem('cfb_bracket_is_admin', String(isAdminLogin));
-    
+
     if (isAdminLogin) {
       try {
         const { data: existingAdmin } = await supabase
@@ -111,13 +111,24 @@ export default function App() {
             is_admin: true,
             bracket_submitted: false,
           });
+        }
+
+        const { data: existingPayment } = await supabase
+          .from('payments')
+          .select('id')
+          .eq('user_name', cleanBase)
+          .maybeSingle();
+
+        if (!existingPayment?.id) {
           await supabase.from('payments').insert({
             user_name: cleanBase,
             amount: 5.0,
-            paid: true,
+            paid: false,
           });
         }
-      } catch (err) {}
+      } catch {
+        // Ignore
+      }
     }
 
     await loadUserEntriesFromDb(cleanBase);
@@ -144,6 +155,15 @@ export default function App() {
           is_admin: false,
           bracket_submitted: false,
         });
+      }
+
+      const { data: existingPayment2 } = await supabase
+        .from('payments')
+        .select('id')
+        .eq('user_name', entry2)
+        .maybeSingle();
+
+      if (!existingPayment2?.id) {
         await supabase.from('payments').insert({
           user_name: entry2,
           amount: 5.0,
@@ -154,7 +174,9 @@ export default function App() {
       const updated = [entry1, entry2];
       setUserEntries(updated);
       localStorage.setItem('cfb_bracket_user_entries', JSON.stringify(updated));
-    } catch (err) {}
+    } catch {
+      // Ignore
+    }
   };
 
   const handleLogout = () => {
