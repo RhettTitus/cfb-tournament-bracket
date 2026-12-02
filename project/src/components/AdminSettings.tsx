@@ -47,8 +47,12 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [activeTab, setActiveTab] = useState<'settings' | 'teams' | 'games' | 'players' | 'reset'>('settings');
-  const [bulkRanks, setBulkRanks] = useState<Record<string, number | ''>>({});
-  const [teamNames, setTeamNames] = useState<Record<string, string>>({});
+  
+  // Seed form state: Seed 1 through 12 mapped to team names
+  const [seedSelections, setSeedSelections] = useState<Record<number, string>>({
+    1: '', 2: '', 3: '', 4: '', 5: '', 6: '', 7: '', 8: '', 9: '', 10: '', 11: '', 12: ''
+  });
+
   const [editingGameId, setEditingGameId] = useState<string | null>(null);
   const [editingWinner, setEditingWinner] = useState('');
   const [players, setPlayers] = useState<any[]>([]);
@@ -78,17 +82,20 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       }
 
       const loadedTeams = teamsRes.data || [];
-      loadedTeams.sort((a, b) => (Number(a.rank || a.seed) || 0) - (Number(b.rank || b.seed) || 0));
       setTeams(loadedTeams);
 
-      const rankMap: Record<string, number | ''> = {};
-      const nameMap: Record<string, string> = {};
-      loadedTeams.forEach((team) => {
-        rankMap[team.id] = team.rank ?? team.seed ?? '';
-        nameMap[team.id] = team.name || '';
+      // Map loaded database teams into seed slots 1-12
+      const currentSeeds: Record<number, string> = {
+        1: '', 2: '', 3: '', 4: '', 5: '', 6: '', 7: '', 8: '', 9: '', 10: '', 11: '', 12: ''
+      };
+
+      loadedTeams.forEach((t) => {
+        const s = t.seed || t.rank;
+        if (s && s >= 1 && s <= 12) {
+          currentSeeds[s] = t.name;
+        }
       });
-      setBulkRanks(rankMap);
-      setTeamNames(nameMap);
+      setSeedSelections(currentSeeds);
 
       const uniqueGameMap = new Map<string, Game>();
       (gamesRes.data || []).forEach((g) => uniqueGameMap.set(`${g.round}-${g.game_number}`, g));
@@ -113,46 +120,62 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
     }
   };
 
-  const handleSaveAllTeams = async () => {
+  const handleSavePlayoffSeeds = async () => {
     try {
-      for (const [teamId, rank] of Object.entries(bulkRanks)) {
-        const val = rank === '' ? null : Number(rank);
-        const nameVal = teamNames[teamId] || 'TBD';
-        await supabase.from('teams').update({ rank: val, seed: val, name: nameVal }).eq('id', teamId);
+      // Clear out old teams table and insert exactly Seeds 1-12
+      await supabase.from('teams').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+
+      const newTeamRows = [];
+      for (let i = 1; i <= 12; i++) {
+        const teamName = seedSelections[i]?.trim();
+        if (teamName) {
+          newTeamRows.push({ name: teamName, seed: i, rank: i });
+        }
       }
-      setMessage('Playoff teams and seeds saved successfully!');
+
+      if (newTeamRows.length === 0) {
+        setMessage('Error: Please select at least one playoff team.');
+        return;
+      }
+
+      const { error } = await supabase.from('teams').insert(newTeamRows);
+      if (error) throw error;
+
+      setMessage('Playoff seeds saved successfully!');
       await loadData();
-    } catch (error) {
-      setMessage('Error saving team updates');
+    } catch (error: any) {
+      setMessage('Error saving seeds: ' + (error.message || error));
     }
   };
 
   const handleGenerateBracket = async () => {
     try {
-      const activeTeams = teams.map((t, idx) => ({
-        ...t,
-        name: teamNames[t.id] || t.name,
-        sortVal: Number(bulkRanks[t.id] ?? t.rank ?? t.seed ?? idx + 1)
-      }));
-      
-      activeTeams.sort((a, b) => a.sortVal - b.sortVal);
-
-      if (activeTeams.length < 12) {
-        setMessage(`Error: Need 12 playoff seeds. Found ${activeTeams.length}.`);
+      // Fetch latest teams from DB to ensure accurate IDs
+      const { data: dbTeams } = await supabase.from('teams').select('*').order('seed');
+      if (!dbTeams || dbTeams.length < 12) {
+        setMessage(`Error: You must save all 12 playoff seeds first (currently found ${dbTeams?.length || 0}).`);
         return;
       }
 
       await supabase.from('games').delete().neq('id', '00000000-0000-0000-0000-000000000000');
 
+      // Map dbTeams by seed number 1-12
+      const teamBySeed: Record<number, string> = {};
+      dbTeams.forEach((t) => {
+        if (t.seed) teamBySeed[t.seed] = t.id;
+      });
+
       const allGames = [
-        { round: 1, game_number: 1, team1_id: activeTeams[7].id, team2_id: activeTeams[8].id, winner_id: null },
-        { round: 1, game_number: 2, team1_id: activeTeams[4].id, team2_id: activeTeams[11].id, winner_id: null },
-        { round: 1, game_number: 3, team1_id: activeTeams[5].id, team2_id: activeTeams[10].id, winner_id: null },
-        { round: 1, game_number: 4, team1_id: activeTeams[6].id, team2_id: activeTeams[9].id, winner_id: null },
-        { round: 2, game_number: 1, team1_id: activeTeams[0].id, team2_id: null, winner_id: null },
-        { round: 2, game_number: 2, team1_id: activeTeams[3].id, team2_id: null, winner_id: null },
-        { round: 2, game_number: 3, team1_id: activeTeams[2].id, team2_id: null, winner_id: null },
-        { round: 2, game_number: 4, team1_id: activeTeams[1].id, team2_id: null, winner_id: null },
+        { round: 1, game_number: 1, team1_id: teamBySeed[8], team2_id: teamBySeed[9], winner_id: null },   // #8 vs #9
+        { round: 1, game_number: 2, team1_id: teamBySeed[5], team2_id: teamBySeed[12], winner_id: null },  // #5 vs #12
+        { round: 1, game_number: 3, team1_id: teamBySeed[6], team2_id: teamBySeed[11], winner_id: null },  // #6 vs #11
+        { round: 1, game_number: 4, team1_id: teamBySeed[7], team2_id: teamBySeed[10], winner_id: null },  // #7 vs #10
+        
+        { round: 2, game_number: 1, team1_id: teamBySeed[1], team2_id: null, winner_id: null }, // #1 vs Winner 8/9
+        { round: 2, game_number: 2, team1_id: teamBySeed[4], team2_id: null, winner_id: null }, // #4 vs Winner 5/12
+        { round: 2, game_number: 3, team1_id: teamBySeed[3], team2_id: null, winner_id: null }, // #3 vs Winner 6/11
+        { round: 2, game_number: 4, team1_id: teamBySeed[2], team2_id: null, winner_id: null }, // #2 vs Winner 7/10
+        
         { round: 3, game_number: 1, team1_id: null, team2_id: null, winner_id: null },
         { round: 3, game_number: 2, team1_id: null, team2_id: null, winner_id: null },
         { round: 4, game_number: 1, team1_id: null, team2_id: null, winner_id: null },
@@ -227,7 +250,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
     <div className="p-4 sm:p-6 max-w-6xl mx-auto font-sans">
       <div className="flex gap-2 mb-6 flex-wrap">
         <button onClick={() => setActiveTab('settings')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'settings' ? 'bg-amber-500 text-slate-950 font-black shadow' : 'bg-gray-200 text-gray-800'}`}>Settings</button>
-        <button onClick={() => setActiveTab('teams')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'teams' ? 'bg-amber-500 text-slate-950 font-black shadow' : 'bg-gray-200 text-gray-800'}`}>Teams</button>
+        <button onClick={() => setActiveTab('teams')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'teams' ? 'bg-amber-500 text-slate-950 font-black shadow' : 'bg-gray-200 text-gray-800'}`}>Teams / Seeds</button>
         <button onClick={() => setActiveTab('games')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'games' ? 'bg-amber-500 text-slate-950 font-black shadow' : 'bg-gray-200 text-gray-800'}`}>Games</button>
         <button onClick={() => setActiveTab('players')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'players' ? 'bg-amber-500 text-slate-950 font-black shadow' : 'bg-gray-200 text-gray-800'}`}>Players</button>
         <button onClick={() => setActiveTab('reset')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'reset' ? 'bg-red-600 text-white shadow' : 'bg-gray-200 text-gray-800'}`}>Reset</button>
@@ -246,46 +269,27 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       {activeTab === 'teams' && (
         <div className="bg-white rounded-xl shadow-md p-6 text-gray-900">
           <div className="flex gap-3 flex-wrap mb-4">
-            <button onClick={handleSaveAllTeams} className="flex-1 font-bold py-3 bg-blue-600 text-white rounded-lg">Save Playoff Teams & Seeds</button>
+            <button onClick={handleSavePlayoffSeeds} className="flex-1 font-bold py-3 bg-blue-600 text-white rounded-lg">Save Playoff Seeds (1-12)</button>
             <button onClick={handleGenerateBracket} className="flex-1 font-bold py-3 bg-amber-500 text-slate-950 font-black rounded-lg">Generate 11-Game Bracket</button>
           </div>
-          <p className="text-xs text-gray-500 mb-4">💡 Type in any team box to search all FBS teams instantly (e.g., type "Ala" for Alabama).</p>
-          <table className="w-full border-collapse">
-            <thead>
-              <tr className="border-b-2 text-left text-xs uppercase text-gray-500">
-                <th className="pb-2 w-32">Seed / Rank</th>
-                <th className="pb-2">Playoff Team Name</th>
-              </tr>
-            </thead>
-            <tbody>
-              {teams.map((team) => (
-                <tr key={team.id} className="border-b">
-                  <td className="px-2 py-2">
-                    <select
-                      value={bulkRanks[team.id] ?? team.seed ?? ''}
-                      onChange={(e) => setBulkRanks({ ...bulkRanks, [team.id]: e.target.value === '' ? '' : parseInt(e.target.value) })}
-                      className="w-full px-2 py-1.5 border-2 rounded-lg font-bold"
-                    >
-                      <option value="">-</option>
-                      {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
-                        <option key={n} value={n}>Seed #{n}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-2 py-2">
-                    <input
-                      type="text"
-                      list="fbs-teams-list"
-                      value={teamNames[team.id] ?? team.name ?? ''}
-                      onChange={(e) => setTeamNames({ ...teamNames, [team.id]: e.target.value })}
-                      className="w-full px-3 py-1.5 border-2 rounded-lg font-bold text-gray-900"
-                      placeholder="Type team name..."
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <p className="text-xs text-gray-500 mb-4">💡 Type or select any FBS school name for Seeds 1 through 12 below.</p>
+          
+          <div className="space-y-3">
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((seedNum) => (
+              <div key={seedNum} className="flex items-center gap-4 bg-gray-50 p-3 rounded-xl border">
+                <span className="w-20 font-black text-amber-700 text-sm">Seed #{seedNum}</span>
+                <input
+                  type="text"
+                  list="fbs-teams-list"
+                  value={seedSelections[seedNum] || ''}
+                  onChange={(e) => setSeedSelections({ ...seedSelections, [seedNum]: e.target.value })}
+                  className="flex-1 px-4 py-2 border-2 rounded-lg font-bold text-gray-900 bg-white"
+                  placeholder={`Type or select team for Seed #${seedNum}...`}
+                />
+              </div>
+            ))}
+          </div>
+
           <datalist id="fbs-teams-list">
             {ALL_FBS_TEAMS.map((t) => (
               <option key={t} value={t} />
@@ -319,7 +323,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
                   </div>
                 ) : (
                   <div>
-                    <div className="flex justify-main px-4 py-2 bg-gray-50 rounded-lg font-bold flex justify-between">
+                    <div className="flex justify-between px-4 py-2 bg-gray-50 rounded-lg font-bold">
                       <span>{t1?.name || 'TBD'}</span><span>VS</span><span>{t2?.name || 'TBD'}</span>
                     </div>
                     {winnerTeam && <div className="mt-2 text-xs font-bold text-green-700 bg-green-50 px-3 py-1.5 rounded">🏆 Winner: {winnerTeam.name}</div>}
