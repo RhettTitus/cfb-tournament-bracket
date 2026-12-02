@@ -37,9 +37,7 @@ export default function App() {
       const foundNames = (userRecords || []).map((u) => u.display_name);
 
       const entries = [entry1];
-      if (foundNames.includes(entry2)) {
-        entries.push(entry2);
-      }
+      if (foundNames.includes(entry2)) entries.push(entry2);
 
       setUserEntries(entries);
       localStorage.setItem('cfb_bracket_base_user', cleanBase);
