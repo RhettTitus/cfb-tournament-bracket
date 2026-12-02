@@ -120,7 +120,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
         const nameVal = teamNames[teamId] || 'TBD';
         await supabase.from('teams').update({ rank: val, seed: val, name: nameVal }).eq('id', teamId);
       }
-      setMessage('All team updates & seeds saved successfully!');
+      setMessage('Playoff teams and seeds saved successfully!');
       await loadData();
     } catch (error) {
       setMessage('Error saving team updates');
@@ -138,7 +138,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       activeTeams.sort((a, b) => a.sortVal - b.sortVal);
 
       if (activeTeams.length < 12) {
-        setMessage(`Error: Need at least 12 teams in the database. Found ${activeTeams.length}.`);
+        setMessage(`Error: Need 12 playoff seeds. Found ${activeTeams.length}.`);
         return;
       }
 
@@ -246,30 +246,20 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       {activeTab === 'teams' && (
         <div className="bg-white rounded-xl shadow-md p-6 text-gray-900">
           <div className="flex gap-3 flex-wrap mb-4">
-            <button onClick={handleSaveAllTeams} className="flex-1 font-bold py-3 bg-blue-600 text-white rounded-lg">Save Team Names & Seeds</button>
+            <button onClick={handleSaveAllTeams} className="flex-1 font-bold py-3 bg-blue-600 text-white rounded-lg">Save Playoff Teams & Seeds</button>
             <button onClick={handleGenerateBracket} className="flex-1 font-bold py-3 bg-amber-500 text-slate-950 font-black rounded-lg">Generate 11-Game Bracket</button>
           </div>
-          <p className="text-xs text-gray-500 mb-4">💡 Tip: Click any team name box, start typing to filter all FBS teams, and press Enter or select to choose them quickly!</p>
+          <p className="text-xs text-gray-500 mb-4">💡 Type in any team box to search all FBS teams instantly (e.g., type "Ala" for Alabama).</p>
           <table className="w-full border-collapse">
             <thead>
               <tr className="border-b-2 text-left text-xs uppercase text-gray-500">
-                <th className="pb-2">Team Name (Type to search FBS)</th>
-                <th className="pb-2 w-36">Seed</th>
+                <th className="pb-2 w-32">Seed / Rank</th>
+                <th className="pb-2">Playoff Team Name</th>
               </tr>
             </thead>
             <tbody>
               {teams.map((team) => (
                 <tr key={team.id} className="border-b">
-                  <td className="px-2 py-2">
-                    <input
-                      type="text"
-                      list="fbs-teams-list"
-                      value={teamNames[team.id] ?? team.name ?? ''}
-                      onChange={(e) => setTeamNames({ ...teamNames, [team.id]: e.target.value })}
-                      className="w-full px-3 py-1.5 border-2 rounded-lg font-bold text-gray-900"
-                      placeholder="Type team name..."
-                    />
-                  </td>
                   <td className="px-2 py-2">
                     <select
                       value={bulkRanks[team.id] ?? team.seed ?? ''}
@@ -281,6 +271,16 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
                         <option key={n} value={n}>Seed #{n}</option>
                       ))}
                     </select>
+                  </td>
+                  <td className="px-2 py-2">
+                    <input
+                      type="text"
+                      list="fbs-teams-list"
+                      value={teamNames[team.id] ?? team.name ?? ''}
+                      onChange={(e) => setTeamNames({ ...teamNames, [team.id]: e.target.value })}
+                      className="w-full px-3 py-1.5 border-2 rounded-lg font-bold text-gray-900"
+                      placeholder="Type team name..."
+                    />
                   </td>
                 </tr>
               ))}
@@ -319,7 +319,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
                   </div>
                 ) : (
                   <div>
-                    <div className="flex justify-between px-4 py-2 bg-gray-50 rounded-lg font-bold">
+                    <div className="flex justify-main px-4 py-2 bg-gray-50 rounded-lg font-bold flex justify-between">
                       <span>{t1?.name || 'TBD'}</span><span>VS</span><span>{t2?.name || 'TBD'}</span>
                     </div>
                     {winnerTeam && <div className="mt-2 text-xs font-bold text-green-700 bg-green-50 px-3 py-1.5 rounded">🏆 Winner: {winnerTeam.name}</div>}
