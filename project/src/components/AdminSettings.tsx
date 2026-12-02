@@ -48,7 +48,6 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
   const [message, setMessage] = useState('');
   const [activeTab, setActiveTab] = useState<'settings' | 'teams' | 'games' | 'players' | 'reset'>('settings');
   
-  // Seed form state: Seed 1 through 12 mapped to team names
   const [seedSelections, setSeedSelections] = useState<Record<number, string>>({
     1: '', 2: '', 3: '', 4: '', 5: '', 6: '', 7: '', 8: '', 9: '', 10: '', 11: '', 12: ''
   });
@@ -84,7 +83,6 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       const loadedTeams = teamsRes.data || [];
       setTeams(loadedTeams);
 
-      // Map loaded database teams into seed slots 1-12
       const currentSeeds: Record<number, string> = {
         1: '', 2: '', 3: '', 4: '', 5: '', 6: '', 7: '', 8: '', 9: '', 10: '', 11: '', 12: ''
       };
@@ -122,7 +120,6 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
 
   const handleSavePlayoffSeeds = async () => {
     try {
-      // Clear out old teams table and insert exactly Seeds 1-12
       await supabase.from('teams').delete().neq('id', '00000000-0000-0000-0000-000000000000');
 
       const newTeamRows = [];
@@ -150,7 +147,6 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
 
   const handleGenerateBracket = async () => {
     try {
-      // Fetch latest teams from DB to ensure accurate IDs
       const { data: dbTeams } = await supabase.from('teams').select('*').order('seed');
       if (!dbTeams || dbTeams.length < 12) {
         setMessage(`Error: You must save all 12 playoff seeds first (currently found ${dbTeams?.length || 0}).`);
@@ -159,22 +155,21 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
 
       await supabase.from('games').delete().neq('id', '00000000-0000-0000-0000-000000000000');
 
-      // Map dbTeams by seed number 1-12
       const teamBySeed: Record<number, string> = {};
       dbTeams.forEach((t) => {
         if (t.seed) teamBySeed[t.seed] = t.id;
       });
 
       const allGames = [
-        { round: 1, game_number: 1, team1_id: teamBySeed[8], team2_id: teamBySeed[9], winner_id: null },   // #8 vs #9
-        { round: 1, game_number: 2, team1_id: teamBySeed[5], team2_id: teamBySeed[12], winner_id: null },  // #5 vs #12
-        { round: 1, game_number: 3, team1_id: teamBySeed[6], team2_id: teamBySeed[11], winner_id: null },  // #6 vs #11
-        { round: 1, game_number: 4, team1_id: teamBySeed[7], team2_id: teamBySeed[10], winner_id: null },  // #7 vs #10
+        { round: 1, game_number: 1, team1_id: teamBySeed[8], team2_id: teamBySeed[9], winner_id: null },
+        { round: 1, game_number: 2, team1_id: teamBySeed[5], team2_id: teamBySeed[12], winner_id: null },
+        { round: 1, game_number: 3, team1_id: teamBySeed[6], team2_id: teamBySeed[11], winner_id: null },
+        { round: 1, game_number: 4, team1_id: teamBySeed[7], team2_id: teamBySeed[10], winner_id: null },
         
-        { round: 2, game_number: 1, team1_id: teamBySeed[1], team2_id: null, winner_id: null }, // #1 vs Winner 8/9
-        { round: 2, game_number: 2, team1_id: teamBySeed[4], team2_id: null, winner_id: null }, // #4 vs Winner 5/12
-        { round: 2, game_number: 3, team1_id: teamBySeed[3], team2_id: null, winner_id: null }, // #3 vs Winner 6/11
-        { round: 2, game_number: 4, team1_id: teamBySeed[2], team2_id: null, winner_id: null }, // #2 vs Winner 7/10
+        { round: 2, game_number: 1, team1_id: teamBySeed[1], team2_id: null, winner_id: null },
+        { round: 2, game_number: 2, team1_id: teamBySeed[4], team2_id: null, winner_id: null },
+        { round: 2, game_number: 3, team1_id: teamBySeed[3], team2_id: null, winner_id: null },
+        { round: 2, game_number: 4, team1_id: teamBySeed[2], team2_id: null, winner_id: null },
         
         { round: 3, game_number: 1, team1_id: null, team2_id: null, winner_id: null },
         { round: 3, game_number: 2, team1_id: null, team2_id: null, winner_id: null },
@@ -272,29 +267,25 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
             <button onClick={handleSavePlayoffSeeds} className="flex-1 font-bold py-3 bg-blue-600 text-white rounded-lg">Save Playoff Seeds (1-12)</button>
             <button onClick={handleGenerateBracket} className="flex-1 font-bold py-3 bg-amber-500 text-slate-950 font-black rounded-lg">Generate 11-Game Bracket</button>
           </div>
-          <p className="text-xs text-gray-500 mb-4">💡 Type or select any FBS school name for Seeds 1 through 12 below.</p>
+          <p className="text-xs text-gray-500 mb-4">💡 Select the correct FBS team from the dropdown for each seed from #1 to #12 below.</p>
           
           <div className="space-y-3">
             {Array.from({ length: 12 }, (_, i) => i + 1).map((seedNum) => (
               <div key={seedNum} className="flex items-center gap-4 bg-gray-50 p-3 rounded-xl border">
-                <span className="w-20 font-black text-amber-700 text-sm">Seed #{seedNum}</span>
-                <input
-                  type="text"
-                  list="fbs-teams-list"
+                <span className="w-24 font-black text-amber-700 text-sm">Seed #{seedNum}</span>
+                <select
                   value={seedSelections[seedNum] || ''}
                   onChange={(e) => setSeedSelections({ ...seedSelections, [seedNum]: e.target.value })}
                   className="flex-1 px-4 py-2 border-2 rounded-lg font-bold text-gray-900 bg-white"
-                  placeholder={`Type or select team for Seed #${seedNum}...`}
-                />
+                >
+                  <option value="">-- Select Team --</option>
+                  {ALL_FBS_TEAMS.map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
               </div>
             ))}
           </div>
-
-          <datalist id="fbs-teams-list">
-            {ALL_FBS_TEAMS.map((t) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
         </div>
       )}
 
