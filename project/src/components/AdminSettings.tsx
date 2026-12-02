@@ -228,7 +228,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
             <button onClick={handleSaveSeeds} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow cursor-pointer">Save Playoff Seeds (1-12)</button>
             <button onClick={handleGenerate} className="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-3 rounded-xl shadow cursor-pointer">Generate 11-Game Bracket</button>
           </div>
-          <p className="text-xs text-gray-500 mb-4 font-semibold">Type any custom team name directly into the box for Seeds #1 through #12. Click "Save Playoff Seeds" to store them, then click "Generate 11-Game Bracket".</p>
+          <p className="text-xs text-gray-500 mb-4 font-semibold">Type any custom team name directly into the box for Seeds #1 through #12 from top to bottom. Click "Save Playoff Seeds" to lock them in, then click "Generate 11-Game Bracket".</p>
 
           <div className="space-y-3">
             {Array.from({ length: 12 }, (_, i) => i + 1).map((s) => (
