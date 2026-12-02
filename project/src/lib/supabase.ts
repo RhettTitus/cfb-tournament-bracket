@@ -1,8 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = 'https://ugkrwpktydzwgnazqrim.supabase.co';
-// Use your traditional 'anon' key starting with 'eyJ...' here:
-const supabaseAnonKey = 'eyJhbGciOi...'; 
+const supabaseAnonKey = 'sb_publishable_0nptpd5QrgFgdwZ3aEnjsg_dmPeQVdy';
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
