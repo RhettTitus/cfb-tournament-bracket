@@ -211,7 +211,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       setGames(Array.from(uniqueGameMap.values()));
 
       setPlayers(playersRes.data || []);
-    } catch (e) {
+    } catch {
       setMessage('Error loading data');
     } finally {
       setLoading(false);
@@ -227,7 +227,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
         .eq('id', settings.id);
       setMessage('Settings saved successfully!');
       loadData();
-    } catch (e) {
+    } catch {
       setMessage('Error saving settings');
     }
   };
@@ -322,7 +322,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       setMessage(newWinnerId ? 'Winner saved & leaderboard updated!' : 'Game result cleared.');
       setEditingGameId(null);
       loadData();
-    } catch (e) {
+    } catch {
       setMessage('Error saving winner');
     }
   };
@@ -335,7 +335,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       await supabase.from('users').delete().eq('id', playerId);
       setMessage(`Player "${playerName}" deleted.`);
       loadData();
-    } catch (e) {
+    } catch {
       setMessage('Error deleting player.');
     }
   };
@@ -346,10 +346,15 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       await supabase.from('payments').delete().neq('id', '00000000-0000-0000-0000-000000000000');
       await supabase.from('users').delete().neq('id', '00000000-0000-0000-0000-000000000000');
       await supabase.from('games').delete().neq('id', '00000000-0000-0000-0000-000000000000');
-      setMessage('Tournament reset complete.');
+      await supabase.from('teams').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      if (settings) {
+        await supabase.from('tournament_settings').update({ tiebreaker_score: null }).eq('id', settings.id);
+      }
+      setTiebreakerScore('');
+      setMessage('Tournament reset complete. All teams, games, picks, and players cleared.');
       setConfirmReset(false);
       loadData();
-    } catch (e) {
+    } catch {
       setMessage('Error resetting tournament');
     }
   };
@@ -513,7 +518,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
 
       {activeTab === 'reset' && (
         <div className="bg-white rounded-xl shadow-md p-6 text-center space-y-4">
-          <p className="text-sm font-semibold text-red-600">Warning: Resetting clears all tournament picks, payments, and bracket games.</p>
+          <p className="text-sm font-semibold text-red-600">Warning: Resetting clears all tournament picks, payments, teams, games, and players.</p>
           {!confirmReset ? (
             <button onClick={() => setConfirmReset(true)} className="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-3 rounded-xl shadow cursor-pointer">Reset All Data</button>
           ) : (
