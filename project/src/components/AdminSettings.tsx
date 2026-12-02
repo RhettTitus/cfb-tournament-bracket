@@ -1,361 +1,333 @@
-import { useState, useEffect, useCallback } from 'react';
-import { supabase, TournamentSettings } from './lib/supabase';
-import NameEntry from './components/NameEntry';
-import Bracket from './components/Bracket';
-import OverlapBracket from './components/OverlapBracket';
-import Leaderboard from './components/Leaderboard';
-import Payments from './components/Payments';
-import AdminSettings from './components/AdminSettings';
-import CountdownTimer from './components/CountdownTimer';
-import { Trophy, BarChart3, DollarSign, Settings, User, PlusCircle, ArrowDown, Layers } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { supabase, TournamentSettings, Team, Game } from '../lib/supabase';
 
-export default function App() {
-  const [baseUserName, setBaseUserName] = useState<string | null>(null);
-  const [userEntries, setUserEntries] = useState<string[]>([]);
-  const [isReturningUser, setIsReturningUser] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [activeTab, setActiveTab] = useState('bracket');
+interface AdminSettingsProps {
+  isAdmin: boolean;
+}
+
+const ALL_FBS_TEAMS = [
+  'Air Force', 'Akron', 'Alabama', 'Appalachian State', 'Arizona', 'Arizona State', 'Arkansas', 'Arkansas State',
+  'Army', 'Auburn', 'Ball State', 'Baylor', 'Boise State', 'Boston College', 'Bowling Green', 'Buffalo',
+  'BYU', 'California', 'Central Michigan', 'Charlotte', 'Cincinnati', 'Clemson', 'Coastal Carolina', 'Colorado',
+  'Colorado State', 'Duke', 'East Carolina', 'Eastern Michigan', 'FIU', 'Florida', 'Florida Atlantic', 'Florida State',
+  'Fresno State', 'Georgia', 'Georgia Southern', 'Georgia State', 'Georgia Tech', 'Hawaii', 'Houston', 'Illinois',
+  'Indiana', 'Iowa', 'Iowa State', 'James Madison', 'Kansas', 'Kansas State', 'Kent State', 'Kentucky',
+  'Liberty', 'Louisiana', 'Louisiana Tech', 'Louisville', 'LSU', 'Marshall', 'Maryland', 'Memphis',
+  'Miami (FL)', 'Miami (OH)', 'Michigan', 'Michigan State', 'Middle Tennessee', 'Minnesota', 'Mississippi State', 'Missouri',
+  'Navy', 'NC State', 'Nebraska', 'Nevada', 'New Mexico', 'New Mexico State', 'North Carolina', 'North Texas',
+  'Northern Illinois', 'Northwestern', 'Notre Dame', 'Ohio', 'Ohio State', 'Oklahoma', 'Oklahoma State', 'Old Dominion',
+  'Ole Miss', 'Oregon', 'Oregon State', 'Penn State', 'Pittsburgh', 'Purdue', 'Rice', 'Rutgers',
+  'Sam Houston', 'San Diego State', 'San Jose State', 'SMU', 'South Alabama', 'South Carolina', 'South Florida', 'Southern Miss',
+  'Stanford', 'Syracuse', 'TCU', 'Temple', 'Tennessee', 'Texas', 'Texas A&M', 'Texas State',
+  'Texas Tech', 'Toledo', 'Troy', 'Tulane', 'Tulsa', 'UAB', 'UCF', 'UCLA',
+  'UConn', 'UL Monroe', 'UNLV', 'USC', 'Utah', 'Utah State', 'UTEP', 'UTSA',
+  'Vanderbilt', 'Virginia', 'Virginia Tech', 'Wake Forest', 'Washington', 'Washington State', 'West Virginia', 'Western Kentucky',
+  'Western Michigan', 'Wisconsin', 'Wyoming'
+];
+
+const ADVANCEMENT_MAP: Record<string, { nextRound: number; nextGameNumber: number; slot: 'team1_id' | 'team2_id' }> = {
+  '1-1': { nextRound: 2, nextGameNumber: 1, slot: 'team2_id' },
+  '1-2': { nextRound: 2, nextGameNumber: 2, slot: 'team2_id' },
+  '1-3': { nextRound: 2, nextGameNumber: 3, slot: 'team2_id' },
+  '1-4': { nextRound: 2, nextGameNumber: 4, slot: 'team2_id' },
+  '2-1': { nextRound: 3, nextGameNumber: 1, slot: 'team1_id' },
+  '2-2': { nextRound: 3, nextGameNumber: 1, slot: 'team2_id' },
+  '2-3': { nextRound: 3, nextGameNumber: 2, slot: 'team1_id' },
+  '2-4': { nextRound: 3, nextGameNumber: 2, slot: 'team2_id' },
+  '3-1': { nextRound: 4, nextGameNumber: 1, slot: 'team1_id' },
+  '3-2': { nextRound: 4, nextGameNumber: 1, slot: 'team2_id' },
+};
+
+export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
   const [settings, setSettings] = useState<TournamentSettings | null>(null);
-  const [isLocked, setIsLocked] = useState(false);
+  const [bannerYear, setBannerYear] = useState('');
+  const [deadline, setDeadline] = useState('');
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [games, setGames] = useState<Game[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState('');
+  const [activeTab, setActiveTab] = useState<'settings' | 'teams' | 'games' | 'players' | 'reset'>('teams');
+  
+  const [seedMap, setSeedMap] = useState<Record<number, string>>({
+    1: '', 2: '', 3: '', 4: '', 5: '', 6: '', 7: '', 8: '', 9: '', 10: '', 11: '', 12: ''
+  });
+
+  const [editingGameId, setEditingGameId] = useState<string | null>(null);
+  const [editingWinner, setEditingWinner] = useState('');
+  const [players, setPlayers] = useState<any[]>([]);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [tiebreakerScore, setTiebreakerScore] = useState<number | ''>('');
 
   useEffect(() => {
-    if (isLocked) {
-      setActiveTab('leaderboard');
-    }
-  }, [isLocked]);
-
-  const loadUserEntriesFromDb = async (cleanBase: string) => {
-    try {
-      const entry1 = cleanBase;
-      const entry2 = `${cleanBase} 2`;
-
-      const { data: userRecords } = await supabase
-        .from('users')
-        .select('display_name')
-        .in('display_name', [entry1, entry2]);
-
-      const foundNames = (userRecords || []).map((u) => u.display_name);
-
-      const entries = [entry1];
-      if (foundNames.includes(entry2)) entries.push(entry2);
-
-      setUserEntries(entries);
-      localStorage.setItem('cfb_bracket_base_user', cleanBase);
-      localStorage.setItem('cfb_bracket_user_entries', JSON.stringify(entries));
-    } catch (err) {
-      setUserEntries([cleanBase]);
-    }
-  };
-
-  useEffect(() => {
-    loadSettings();
-
-    const channel = supabase
-      .channel('tournament_settings_changes')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'tournament_settings' },
-        () => {
-          loadSettings();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    loadData();
   }, []);
 
-  const loadSettings = async () => {
-    const { data, error } = await supabase
-      .from('tournament_settings')
-      .select('*')
-      .limit(1)
-      .maybeSingle();
-
-    if (error) return;
-
-    if (data) {
-      setSettings(data);
-      setIsLocked(new Date(data.deadline) <= new Date());
-    }
-  };
-
-  const handleExpire = useCallback(() => {
-    if (settings && new Date(settings.deadline) <= new Date()) {
-      setIsLocked(true);
-    }
-  }, [settings]);
-
-  const handleNameSubmit = async (selectedName: string, isNew: boolean = false, isAdminLogin: boolean = false) => {
-    const cleanBase = selectedName.replace(/\s+(1|2)$/, '').trim();
-    setBaseUserName(cleanBase);
-    setIsReturningUser(!isNew);
-    setIsAdmin(isAdminLogin);
-
-    localStorage.setItem('cfb_bracket_is_admin', String(isAdminLogin));
-    
-    if (isAdminLogin) {
-      try {
-        const { data: existingAdmin } = await supabase
-          .from('users')
-          .select('id')
-          .eq('display_name', cleanBase)
-          .maybeSingle();
-
-        if (!existingAdmin?.id) {
-          await supabase.from('users').insert({
-            display_name: cleanBase,
-            is_admin: true,
-            bracket_submitted: false,
-          });
-          await supabase.from('payments').insert({
-            user_name: cleanBase,
-            amount: 5.0,
-            paid: true,
-          });
-        }
-      } catch (err) {}
-    }
-
-    await loadUserEntriesFromDb(cleanBase);
-  };
-
-  const handleAddSecondBracket = async () => {
-    if (!baseUserName) return;
-    if (isLocked && !isAdmin) return;
-
+  const loadData = async () => {
+    setLoading(true);
     try {
-      const cleanBase = baseUserName.replace(/\s+(1|2)$/, '').trim();
-      const entry1 = cleanBase;
-      const entry2 = `${cleanBase} 2`;
+      const [settingsRes, teamsRes, gamesRes, playersRes] = await Promise.all([
+        supabase.from('tournament_settings').select('*').limit(1).maybeSingle(),
+        supabase.from('teams').select('*'),
+        supabase.from('games').select('*').order('round').order('game_number'),
+        supabase.from('users').select('*'),
+      ]);
 
-      const { data: existing2 } = await supabase
-        .from('users')
-        .select('id')
-        .eq('display_name', entry2)
-        .maybeSingle();
-
-      if (!existing2?.id) {
-        await supabase.from('users').insert({
-          display_name: entry2,
-          is_admin: false,
-          bracket_submitted: false,
-        });
-        await supabase.from('payments').insert({
-          user_name: entry2,
-          amount: 5.0,
-          paid: false,
-        });
+      if (settingsRes.data) {
+        setSettings(settingsRes.data);
+        setBannerYear(settingsRes.data.banner_year);
+        setDeadline(new Date(settingsRes.data.deadline).toISOString().slice(0, 16));
+        setTiebreakerScore(settingsRes.data.tiebreaker_score ?? '');
       }
 
-      const updated = [entry1, entry2];
-      setUserEntries(updated);
-      localStorage.setItem('cfb_bracket_user_entries', JSON.stringify(updated));
-    } catch (err) {}
+      const loadedTeams = teamsRes.data || [];
+      setTeams(loadedTeams);
+
+      const map: Record<number, string> = { 1: '', 2: '', 3: '', 4: '', 5: '', 6: '', 7: '', 8: '', 9: '', 10: '', 11: '', 12: '' };
+      loadedTeams.forEach(t => {
+        const s = t.seed || t.rank;
+        if (s && s >= 1 && s <= 12) map[s] = t.name;
+      });
+      setSeedMap(map);
+
+      setGames(gamesRes.data || []);
+      setPlayers(playersRes.data || []);
+    } catch (e) {
+      setMessage('Error loading data');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleLogout = () => {
-    setBaseUserName(null);
-    setUserEntries([]);
-    setIsAdmin(false);
-    localStorage.removeItem('cfb_bracket_base_user');
-    localStorage.removeItem('cfb_bracket_user');
-    localStorage.removeItem('cfb_bracket_user_entries');
-    localStorage.removeItem('cfb_bracket_is_admin');
+  const handleSaveSettings = async () => {
+    if (!isAdmin || !settings) return;
+    try {
+      await supabase.from('tournament_settings').update({ banner_year: bannerYear, deadline: new Date(deadline).toISOString() }).eq('id', settings.id);
+      setMessage('Settings saved successfully!');
+      loadData();
+    } catch (e) {
+      setMessage('Error saving settings');
+    }
   };
 
-  if (!baseUserName || userEntries.length === 0) {
-    return <NameEntry onNameSubmit={handleNameSubmit} isLocked={isLocked} />;
-  }
+  const handleSaveSeeds = async () => {
+    try {
+      await supabase.from('teams').delete().neq('id', '00000000-0000-0000-0000-000000000000');
 
-  const currentYear = settings?.banner_year || new Date().getFullYear();
-  const hasMultipleEntries = userEntries.length >= 2;
+      const rows = [];
+      for (let i = 1; i <= 12; i++) {
+        const teamName = seedMap[i]?.trim();
+        if (teamName) {
+          rows.push({ name: teamName, seed: i, rank: i });
+        }
+      }
+
+      if (rows.length === 0) {
+        setMessage('Error: Please select at least one team.');
+        return;
+      }
+
+      const { error } = await supabase.from('teams').insert(rows);
+      if (error) throw error;
+
+      setMessage('Playoff seeds saved successfully!');
+      loadData();
+    } catch (e: any) {
+      setMessage('Error: ' + e.message);
+    }
+  };
+
+  const handleGenerate = async () => {
+    try {
+      const { data: dbTeams } = await supabase.from('teams').select('*').order('seed');
+      if (!dbTeams || dbTeams.length < 12) {
+        setMessage('Error: You must save all 12 seeds first.');
+        return;
+      }
+
+      await supabase.from('games').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+
+      const mapId: Record<number, string> = {};
+      dbTeams.forEach(t => { if (t.seed) mapId[t.seed] = t.id; });
+
+      const newGames = [
+        { round: 1, game_number: 1, team1_id: mapId[8], team2_id: mapId[9] },
+        { round: 1, game_number: 2, team1_id: mapId[5], team2_id: mapId[12] },
+        { round: 1, game_number: 3, team1_id: mapId[6], team2_id: mapId[11] },
+        { round: 1, game_number: 4, team1_id: mapId[7], team2_id: mapId[10] },
+        { round: 2, game_number: 1, team1_id: mapId[1] },
+        { round: 2, game_number: 2, team1_id: mapId[4] },
+        { round: 2, game_number: 3, team1_id: mapId[3] },
+        { round: 2, game_number: 4, team1_id: mapId[2] },
+        { round: 3, game_number: 1 },
+        { round: 3, game_number: 2 },
+        { round: 4, game_number: 1 },
+      ];
+
+      const { error } = await supabase.from('games').insert(newGames);
+      if (error) throw error;
+
+      setMessage('11-Game CFP Bracket Generated Successfully!');
+      loadData();
+    } catch (e: any) {
+      setMessage('Error: ' + e.message);
+    }
+  };
+
+  const handleSaveWinner = async (game: Game) => {
+    try {
+      const newWinnerId = editingWinner || null;
+      await supabase.from('games').update({ winner_id: newWinnerId }).eq('id', game.id);
+
+      const nextMapping = ADVANCEMENT_MAP[`${game.round}-${game.game_number}`];
+      if (nextMapping) {
+        const nextGame = games.find((g) => g.round === nextMapping.nextRound && g.game_number === nextMapping.nextGameNumber);
+        if (nextGame) {
+          await supabase.from('games').update({ [nextMapping.slot]: newWinnerId }).eq('id', nextGame.id);
+        }
+      }
+
+      if (game.round === 4 && tiebreakerScore !== '' && settings) {
+        await supabase.from('tournament_settings').update({ tiebreaker_score: tiebreakerScore }).eq('id', settings.id);
+      }
+
+      setMessage('Winner saved!');
+      setEditingGameId(null);
+      loadData();
+    } catch (e) {
+      setMessage('Error saving winner');
+    }
+  };
+
+  const handleDeletePlayer = async (playerId: string, playerName: string) => {
+    if (!confirm(`Delete ${playerName}?`)) return;
+    try {
+      await supabase.from('picks').delete().eq('user_name', playerName);
+      await supabase.from('payments').delete().eq('user_name', playerName);
+      await supabase.from('users').delete().eq('id', playerId);
+      setMessage(`Player "${playerName}" deleted.`);
+      loadData();
+    } catch (e) {
+      setMessage('Error deleting player.');
+    }
+  };
+
+  const handleResetTournament = async () => {
+    try {
+      await supabase.from('picks').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      await supabase.from('payments').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      await supabase.from('users').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      await supabase.from('games').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      setMessage('Tournament reset complete.');
+      setConfirmReset(false);
+      loadData();
+    } catch (e) {
+      setMessage('Error resetting tournament');
+    }
+  };
+
+  if (!isAdmin) return <div className="p-6 text-center font-bold">Access Denied</div>;
+  if (loading) return <div className="p-6 text-center font-bold">Loading...</div>;
 
   return (
-    <div className="min-h-screen bg-[#070d1e] text-white flex flex-col font-sans print:bg-white print:text-black">
-      
-      {/* HEADER */}
-      <header className="relative bg-[#0a1128] text-white shadow-xl overflow-hidden border-b-4 border-amber-500 print:hidden">
-        <div className="relative max-w-7xl mx-auto px-4 py-4 sm:py-5">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-6">
-            
-            <div className="flex-shrink-0 bg-slate-900 rounded-xl shadow-lg p-2.5 border-2 border-amber-400 flex items-center justify-center h-20 sm:h-24 px-4 text-center">
-              <span className="text-3xl sm:text-4xl">🏈</span>
-            </div>
+    <div className="p-4 sm:p-6 max-w-5xl mx-auto font-sans text-gray-900">
+      <div className="flex gap-2 mb-6 flex-wrap">
+        <button onClick={() => setActiveTab('teams')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'teams' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Teams / Seeds</button>
+        <button onClick={() => setActiveTab('games')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'games' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Manage Games</button>
+        <button onClick={() => setActiveTab('settings')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'settings' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Settings</button>
+        <button onClick={() => setActiveTab('players')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'players' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Players</button>
+        <button onClick={() => setActiveTab('reset')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'reset' ? 'bg-red-600 text-white shadow' : 'bg-gray-200'}`}>Reset</button>
+      </div>
 
-            <div className="flex-1 flex flex-col items-center text-center justify-center px-2">
-              <div className="text-amber-400 font-extrabold tracking-[0.25em] text-xs sm:text-sm uppercase drop-shadow-sm font-['Barlow_Condensed'] mb-0.5">
-                {currentYear} OFFICIAL 12-TEAM TOURNAMENT
-              </div>
+      {message && <div className="mb-6 p-4 rounded-lg font-semibold bg-blue-50 text-blue-900 border border-blue-200">{message}</div>}
 
-              <div className="flex flex-col leading-[0.92] tracking-tight font-['Bebas_Neue']">
-                <span className="text-2xl sm:text-3xl md:text-4xl text-white uppercase drop-shadow-md">
-                  COLLEGE FOOTBALL PLAYOFF
-                </span>
-                <span className="text-3xl sm:text-4xl md:text-5xl text-amber-400 uppercase tracking-normal drop-shadow-lg mt-0.5">
-                  BRACKET CHALLENGE
-                </span>
-              </div>
-
-              <div className="mt-2.5 inline-flex items-center px-4 py-1 rounded-full bg-white/10 border border-white/20 backdrop-blur-sm text-base sm:text-lg font-bold text-slate-100 shadow-inner">
-                {isReturningUser ? 'Welcome Back,' : 'Welcome,'}&nbsp;
-                <span className="font-black text-amber-400">{baseUserName}</span>!
-              </div>
-            </div>
-
-            <div className="flex-shrink-0 flex items-center justify-center">
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/30 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold backdrop-blur-sm transition-all shadow hover:shadow-md active:scale-95 whitespace-nowrap font-['Barlow_Condensed'] uppercase tracking-wider"
-              >
-                <User className="w-4 h-4 text-amber-400" />
-                Switch User
-              </button>
-            </div>
-
+      {activeTab === 'teams' && (
+        <div className="bg-white rounded-xl shadow-md p-6">
+          <div className="flex gap-3 mb-6">
+            <button onClick={handleSaveSeeds} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow cursor-pointer">Save Playoff Seeds (1-12)</button>
+            <button onClick={handleGenerate} className="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-3 rounded-xl shadow cursor-pointer">Generate 11-Game Bracket</button>
           </div>
+          <p className="text-xs text-gray-500 mb-4 font-semibold">Select an FBS team for each seed. Once saved, click "Generate 11-Game Bracket" to update the tournament tree.</p>
 
-          {settings && (
-            <div className="mt-3.5 flex items-center justify-center gap-2.5 flex-wrap">
-              <span className="text-xs sm:text-sm font-extrabold text-amber-300 tracking-wider uppercase drop-shadow-sm font-['Barlow_Condensed']">
-                (countdown until brackets are locked)
-              </span>
-              <div className="backdrop-blur-md bg-black/40 border border-white/20 px-3.5 py-1 rounded-2xl shadow-inner inline-block">
-                <CountdownTimer deadline={settings.deadline} onExpire={handleExpire} />
-              </div>
-            </div>
-          )}
-        </div>
-      </header>
-
-      {/* NAVIGATION TABS */}
-      <nav className="bg-white shadow-md border-b border-gray-200 sticky top-0 z-30 font-['Barlow_Condensed'] print:hidden">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="flex space-x-1 overflow-x-auto">
-            <button
-              onClick={() => setActiveTab('bracket')}
-              className={`flex items-center gap-2 px-5 py-3 font-bold text-base uppercase tracking-wider transition-all border-b-2 whitespace-nowrap ${
-                activeTab === 'bracket' ? 'border-amber-600 text-amber-700 bg-amber-50/60' : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-              }`}
-            >
-              <Trophy className="w-4 h-4 text-amber-600" />
-              My Bracket{userEntries.length > 1 ? 's' : ''} ({userEntries.length})
-            </button>
-
-            <button
-              onClick={() => setActiveTab('leaderboard')}
-              className={`flex items-center gap-2 px-5 py-3 font-bold text-base uppercase tracking-wider transition-all border-b-2 whitespace-nowrap ${
-                activeTab === 'leaderboard' ? 'border-blue-700 text-[#0038b8] bg-blue-50/50' : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-              }`}
-            >
-              <BarChart3 className="w-4 h-4 text-blue-600" />
-              Leaderboard
-            </button>
-
-            <button
-              onClick={() => setActiveTab('payments')}
-              className={`flex items-center gap-2 px-5 py-3 font-bold text-base uppercase tracking-wider transition-all border-b-2 whitespace-nowrap ${
-                activeTab === 'payments' ? 'border-blue-700 text-[#0038b8] bg-blue-50/50' : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-              }`}
-            >
-              <DollarSign className="w-4 h-4 text-green-600" />
-              Payments
-            </button>
-
-            {isAdmin && (
-              <button
-                onClick={() => setActiveTab('settings')}
-                className={`flex items-center gap-2 px-5 py-3 font-bold text-base uppercase tracking-wider transition-all border-b-2 whitespace-nowrap ${
-                  activeTab === 'settings' ? 'border-blue-700 text-[#0038b8] bg-blue-50/50' : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                }`}
-              >
-                <Settings className="w-4 h-4 text-gray-700" />
-                Settings
-              </button>
-            )}
-          </div>
-        </div>
-      </nav>
-
-      {/* MAIN CONTENT AREA */}
-      <main className="max-w-7xl mx-auto py-6 px-4 flex-1 w-full text-slate-900 print:p-0 print:m-0 print:max-w-none">
-        {activeTab === 'bracket' && (
-          <div className="space-y-12 print:space-y-0">
-            {hasMultipleEntries && (
-              <div className="bg-[#0b1b3d] border border-blue-900/80 rounded-xl p-3 flex items-center justify-between gap-3 text-white print:hidden">
-                <span className="text-xs sm:text-sm font-bold text-amber-300 uppercase tracking-wider">
-                  You have 2 Bracket Entries:
-                </span>
-                <div className="flex gap-2 flex-wrap">
-                  {userEntries.map((entry, idx) => (
-                    <a
-                      key={entry}
-                      href={`#bracket-${entry.replace(/\s+/g, '-')}`}
-                      className="px-3 py-1 bg-blue-600 hover:bg-blue-500 rounded-lg text-xs font-bold transition-colors flex items-center gap-1"
-                    >
-                      <ArrowDown className="w-3 h-3" /> Jump to Bracket #{idx + 1}
-                    </a>
-                  ))}
-                  <a
-                    href="#overlap-bracket"
-                    className="px-3 py-1 bg-amber-500 hover:bg-amber-600 rounded-lg text-xs font-black transition-colors flex items-center gap-1 text-slate-950 shadow"
-                  >
-                    <Layers className="w-3 h-3" /> Jump to Overlap Bracket
-                  </a>
-                </div>
-              </div>
-            )}
-
-            {userEntries.map((entryName, idx) => (
-              <Bracket
-                key={entryName}
-                isLocked={isLocked}
-                isAdmin={isAdmin}
-                userName={entryName}
-                bannerYear={settings?.banner_year || new Date().getFullYear().toString()}
-                entryNumber={idx + 1}
-                totalEntries={userEntries.length}
-                primaryUserName={userEntries[0]}
-              />
-            ))}
-
-            {hasMultipleEntries && (
-              <OverlapBracket
-                entry1={userEntries[0]}
-                entry2={userEntries[1]}
-                bannerYear={settings?.banner_year || new Date().getFullYear().toString()}
-              />
-            )}
-
-            {!hasMultipleEntries && (!isLocked || isAdmin) && (
-              <div className="text-center p-6 bg-[#0b1b3d] border-2 border-dashed border-amber-400/60 rounded-2xl print:hidden">
-                <h3 className="text-lg font-bold text-white mb-1">Want to enter a second bracket?</h3>
-                <p className="text-xs text-blue-200 mb-4">You can enter up to 2 brackets ($5.00 each) before kickoff.</p>
-                <button
-                  onClick={handleAddSecondBracket}
-                  className="px-6 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-sm uppercase tracking-wider rounded-xl transition-all shadow-lg inline-flex items-center gap-2"
+          <div className="space-y-3">
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((s) => (
+              <div key={s} className="flex items-center gap-4 bg-gray-50 p-3 rounded-xl border">
+                <span className="w-24 font-black text-amber-700 text-sm">Seed #{s}</span>
+                <select
+                  value={seedMap[s] || ''}
+                  onChange={(e) => setSeedMap({ ...seedMap, [s]: e.target.value })}
+                  className="flex-1 px-4 py-2 border-2 rounded-lg font-bold text-sm text-gray-900 bg-white"
                 >
-                  <PlusCircle className="w-4 h-4" /> Add 2nd Bracket
+                  <option value="">-- Choose FBS Team --</option>
+                  {ALL_FBS_TEAMS.map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'games' && (
+        <div className="bg-white rounded-xl shadow-md p-6 space-y-4">
+          <h2 className="font-black text-lg mb-2">Game Results & Advancement</h2>
+          {games.map((g) => {
+            const t1 = teams.find(t => t.id === g.team1_id);
+            const t2 = teams.find(t => t.id === g.team2_id);
+            const winner = teams.find(t => t.id === g.winner_id);
+            return (
+              <div key={g.id} className="border-2 rounded-lg p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <div>
+                  <span className="font-extrabold text-xs text-amber-700 uppercase tracking-wide">
+                    {g.round === 4 ? 'National Championship' : g.round === 3 ? `Semifinal ${g.game_number}` : g.round === 2 ? `Quarterfinal (Bowl) ${g.game_number}` : `First Round ${g.game_number}`}
+                  </span>
+                  <div className="font-black text-sm sm:text-base text-gray-900 mt-0.5">
+                    {t1?.name || 'TBD'} vs {t2?.name || 'TBD'}
+                  </div>
+                  {winner && <div className="text-xs font-bold text-green-700 mt-1">🏆 Winner: {winner.name}</div>}
+                </div>
+                <button
+                  onClick={() => { setEditingGameId(g.id); setEditingWinner(g.winner_id || ''); }}
+                  className="px-4 py-1.5 bg-blue-100 hover:bg-blue-200 text-blue-900 rounded-lg text-xs font-black transition-colors cursor-pointer"
+                >
+                  Edit Winner
                 </button>
               </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'leaderboard' && <Leaderboard />}
-        {activeTab === 'payments' && <Payments isAdmin={isAdmin} />}
-        {activeTab === 'settings' && <AdminSettings isAdmin={isAdmin} />}
-      </main>
-
-      {/* FOOTER */}
-      <footer className="bg-slate-950 text-white py-5 border-t border-slate-800 mt-auto font-['Barlow_Condensed'] print:hidden">
-        <div className="max-w-7xl mx-auto px-4 text-center">
-          <p className="text-slate-400 text-sm sm:text-base uppercase tracking-wider">
-            College Football Playoff {settings?.banner_year || new Date().getFullYear()} | Entry Fee: $5.00 per bracket | Maximum 2 entries per player
-          </p>
+            );
+          })}
         </div>
-      </footer>
+      )}
+
+      {activeTab === 'settings' && (
+        <div className="bg-white rounded-xl shadow-md p-6 space-y-4">
+          <div><label className="block text-xs font-bold uppercase mb-1">Year</label><input type="text" value={bannerYear} onChange={(e) => setBannerYear(e.target.value)} className="w-full px-4 py-2 border-2 rounded-lg font-bold" /></div>
+          <div><label className="block text-xs font-bold uppercase mb-1">Deadline</label><input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} className="w-full px-4 py-2 border-2 rounded-lg font-bold" /></div>
+          <button onClick={handleSaveSettings} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-6 py-2.5 rounded-xl text-sm shadow">Save Settings</button>
+        </div>
+      )}
+
+      {activeTab === 'players' && (
+        <div className="bg-white rounded-xl shadow-md p-6 space-y-3">
+          <h2 className="font-black text-lg mb-2">Registered Players</h2>
+          {players.map((p) => (
+            <div key={p.id} className="flex justify-between items-center p-3 border rounded-xl">
+              <span className="font-bold">{p.display_name}</span>
+              <button onClick={() => handleDeletePlayer(p.id, p.display_name)} className="bg-red-100 hover:bg-red-200 text-red-800 px-3 py-1 rounded-lg text-xs font-bold cursor-pointer">Delete Player</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {activeTab === 'reset' && (
+        <div className="bg-white rounded-xl shadow-md p-6 text-center space-y-4">
+          <p className="text-sm font-semibold text-red-600">Warning: Resetting clears all tournament picks, payments, and bracket games.</p>
+          {!confirmReset ? (
+            <button onClick={() => setConfirmReset(true)} className="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-3 rounded-xl shadow cursor-pointer">Reset All Data</button>
+          ) : (
+            <button onClick={handleResetTournament} className="bg-red-800 hover:bg-red-900 text-white font-black px-6 py-3 rounded-xl shadow cursor-pointer">Confirm Complete Data Wipe</button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
