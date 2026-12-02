@@ -2,6 +2,154 @@ import { useEffect, useState } from 'react';
 import { DollarSign, Trophy } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
+const teamAbbreviations: Record<string, string> = {
+  'Air Force': 'AFA',
+  Akron: 'AKR',
+  Alabama: 'ALA',
+  'Appalachian State': 'APP',
+  Arizona: 'ARIZ',
+  'Arizona State': 'ASU',
+  Arkansas: 'ARK',
+  'Arkansas State': 'ARST',
+  Army: 'ARMY',
+  Auburn: 'AUB',
+  'Ball State': 'BALL',
+  Baylor: 'BAY',
+  'Boise State': 'BSU',
+  'Boston College': 'BC',
+  'Bowling Green': 'BGSU',
+  Buffalo: 'BUFF',
+  BYU: 'BYU',
+  California: 'CAL',
+  'Central Michigan': 'CMU',
+  Charlotte: 'CLT',
+  Cincinnati: 'CIN',
+  Clemson: 'CLEM',
+  'Coastal Carolina': 'CCU',
+  Colorado: 'COLO',
+  'Colorado State': 'CSU',
+  Delaware: 'DEL',
+  Duke: 'DUKE',
+  'East Carolina': 'ECU',
+  'Eastern Michigan': 'EMU',
+  FIU: 'FIU',
+  Florida: 'FLA',
+  'Florida Atlantic': 'FAU',
+  'Florida State': 'FSU',
+  'Fresno State': 'FRES',
+  Georgia: 'UGA',
+  'Georgia Southern': 'GASO',
+  'Georgia State': 'GAST',
+  'Georgia Tech': 'GT',
+  Hawaii: 'HAW',
+  Houston: 'HOU',
+  Illinois: 'ILL',
+  Indiana: 'IND',
+  Iowa: 'IOWA',
+  'Iowa State': 'ISU',
+  'Jacksonville State': 'JSU',
+  'James Madison': 'JMU',
+  Kansas: 'KU',
+  'Kansas State': 'KSU',
+  'Kennesaw State': 'KENN',
+  'Kent State': 'KENT',
+  Kentucky: 'UK',
+  Liberty: 'LIB',
+  Louisiana: 'UL',
+  'Louisiana Tech': 'LT',
+  Louisville: 'LOU',
+  LSU: 'LSU',
+  Marshall: 'MRSH',
+  Maryland: 'MD',
+  Memphis: 'MEM',
+  'Miami (FL)': 'MIA',
+  Miami: 'MIA',
+  'Miami (OH)': 'M-OH',
+  Michigan: 'MICH',
+  'Michigan State': 'MSU',
+  'Middle Tennessee': 'MTSU',
+  Minnesota: 'MINN',
+  'Mississippi State': 'MSST',
+  Missouri: 'MIZ',
+  'Missouri State': 'MOST',
+  Navy: 'NAVY',
+  'NC State': 'NCST',
+  Nebraska: 'NEB',
+  Nevada: 'NEV',
+  'New Mexico': 'UNM',
+  'New Mexico State': 'NMSU',
+  'North Carolina': 'UNC',
+  'North Texas': 'UNT',
+  'Northern Illinois': 'NIU',
+  Northwestern: 'NW',
+  'Notre Dame': 'ND',
+  Ohio: 'OHIO',
+  'Ohio State': 'OSU',
+  Oklahoma: 'OKLA',
+  'Oklahoma State': 'OKST',
+  'Old Dominion': 'ODU',
+  'Ole Miss': 'MISS',
+  Oregon: 'ORE',
+  'Oregon State': 'ORST',
+  'Penn State': 'PSU',
+  Pittsburgh: 'PITT',
+  Purdue: 'PUR',
+  Rice: 'RICE',
+  Rutgers: 'RUTG',
+  'Sam Houston': 'SHSU',
+  'San Diego State': 'SDSU',
+  'San Jose State': 'SJSU',
+  SMU: 'SMU',
+  'South Alabama': 'USA',
+  'South Carolina': 'SCAR',
+  'South Florida': 'USF',
+  'Southern Miss': 'USM',
+  Stanford: 'STAN',
+  Syracuse: 'CUSE',
+  TCU: 'TCU',
+  Temple: 'TEM',
+  Tennessee: 'TENN',
+  Texas: 'TEX',
+  'Texas A&M': 'TAMU',
+  'Texas State': 'TXST',
+  'Texas Tech': 'TTU',
+  Toledo: 'TOL',
+  Troy: 'TROY',
+  Tulane: 'TULN',
+  Tulsa: 'TLSA',
+  UAB: 'UAB',
+  UCF: 'UCF',
+  UCLA: 'UCLA',
+  UConn: 'CONN',
+  'UL Monroe': 'ULM',
+  UMass: 'MASS',
+  UNLV: 'UNLV',
+  USC: 'USC',
+  Utah: 'UTAH',
+  'Utah State': 'USU',
+  UTEP: 'UTEP',
+  UTSA: 'UTSA',
+  Vanderbilt: 'VAN',
+  Virginia: 'UVA',
+  'Virginia Tech': 'VT',
+  'Wake Forest': 'WF',
+  Washington: 'WASH',
+  'Washington State': 'WSU',
+  'West Virginia': 'WVU',
+  'Western Kentucky': 'WKU',
+  'Western Michigan': 'WMU',
+  Wisconsin: 'WIS',
+  Wyoming: 'WYO',
+};
+
+function getTeamAbbrev(name: string): string {
+  if (teamAbbreviations[name]) return teamAbbreviations[name];
+  const lower = name.trim().toLowerCase();
+  const match = Object.entries(teamAbbreviations).find(([k]) => k.toLowerCase() === lower);
+  if (match) return match[1];
+  return name.trim().slice(0, 4).toUpperCase();
+}
+
 // Point values for 11 CFP games: 4 First Round (2pts), 4 Quarterfinals (4pts), 2 Semifinals (8pts), 1 Championship (16pts)
 const pointValues = [2, 2, 2, 2, 4, 4, 4, 4, 8, 8, 16];
 
@@ -90,7 +238,7 @@ export default function Leaderboard() {
           const pick = userPicks.find((candidate) => candidate.game_id === game.id);
           if (!pick) return '-';
           const team = teamById.get(pick.picked_team_id);
-          return team ? team.name.slice(0, 5).toUpperCase() : '-';
+          return team ? getTeamAbbrev(team.name) : '-';
         });
         const gamePoints = games.map((game, index) => {
           const pick = userPicks.find((candidate) => candidate.game_id === game.id);
@@ -110,7 +258,7 @@ export default function Leaderboard() {
         };
       });
 
-      scores.sort((a, b) => b.totalPoints - a.totalPoints);
+      scores.sort((a, b) => b.totalPoints - a.totalPoints || a.userName.localeCompare(b.userName));
       setPlayerScores(scores);
       setTotalPlayers(users.length);
       setTotalPot((paymentsRes.data || []).reduce((sum, payment) => sum + Number(payment.amount), 0));
@@ -123,12 +271,12 @@ export default function Leaderboard() {
   };
 
   if (loading) {
-    return <div className="flex justify-center items-center h-96 text-gray-600 font-semibold">Loading leaderboard...</div>;
+    return <div className="flex justify-center items-center h-96 text-gray-300 font-semibold">Loading leaderboard...</div>;
   }
 
   const gamesCount = Math.min(playerScores[0]?.gameScores.length || pointValues.length, pointValues.length);
   const maxPoints = playerScores.length > 0 ? playerScores[0].totalPoints : 0;
-  
+
   const topTiedPlayers = playerScores.filter((player) => player.totalPoints === maxPoints && maxPoints > 0);
   const hasAdminEnteredFinalScore = adminTiebreaker !== null && adminTiebreaker !== undefined && Number(adminTiebreaker) > 0;
 
@@ -155,12 +303,25 @@ export default function Leaderboard() {
   const winnerCount = winningPlayers.length;
   const prizePerWinner = winnerCount > 0 ? totalPot / winnerCount : 0;
 
+  const tiebreakerWinners = new Set<string>();
+  if (isTournamentComplete && hasAdminEnteredFinalScore && playerScores.length > 0) {
+    const playersWithTiebreaker = playerScores.filter((player) => player.tiebreaker != null);
+    if (playersWithTiebreaker.length > 0) {
+      const minDiff = Math.min(...playersWithTiebreaker.map((player) => Math.abs((player.tiebreaker as number) - (adminTiebreaker as number))));
+      playersWithTiebreaker.forEach((player) => {
+        if (Math.abs((player.tiebreaker as number) - (adminTiebreaker as number)) === minDiff) {
+          tiebreakerWinners.add(player.userName);
+        }
+      });
+    }
+  }
+
   return (
     <div className="p-2 sm:p-4 max-w-[1400px] mx-auto">
       <div className="mb-4 flex flex-wrap gap-3 justify-center">
-        <div className="bg-slate-50 border-2 border-slate-300 rounded-lg p-3 text-center min-w-36 shadow-sm">
-          <div className="text-xs text-slate-700 font-medium mb-0.5">Total Players</div>
-          <div className="text-2xl font-bold text-slate-900">{totalPlayers}</div>
+        <div className="bg-blue-50 border-2 border-blue-300 rounded-lg p-3 text-center min-w-36 shadow-sm">
+          <div className="text-xs text-blue-700 font-medium mb-0.5">Total Players</div>
+          <div className="text-2xl font-bold text-blue-900">{totalPlayers}</div>
         </div>
 
         <div className="bg-green-50 border-2 border-green-300 rounded-lg p-3 text-center min-w-36 shadow-sm">
@@ -176,21 +337,29 @@ export default function Leaderboard() {
             }`}
           >
             <Trophy className={`w-5 h-5 mx-auto mb-0.5 ${isTournamentComplete ? 'text-amber-600' : 'text-yellow-700'}`} />
-            
+
             <div className="text-xs font-bold uppercase tracking-wider mb-0.5 text-yellow-800">
-              {isTournamentComplete ? 'Tournament Winner(s)' : 'Current Leader(s)'}
+              {isTournamentComplete
+                ? winnerCount > 1
+                  ? 'Tournament Winners'
+                  : 'Tournament Winner'
+                : leaderNames.length > 1
+                ? 'Current Leaders'
+                : 'Current Leader'}
             </div>
 
             <div className="text-lg font-extrabold text-gray-900 leading-tight">
               {(isTournamentComplete ? winningNames : leaderNames).join(', ')}
             </div>
-            
+
             <div className="text-xs font-semibold text-gray-700 mt-0.5">{maxPoints} pts</div>
 
             {isTournamentComplete && totalPot > 0 && (
               <div className="mt-1 pt-1 border-t border-amber-300/80">
                 <span className="inline-block bg-green-600 text-white text-[11px] font-black px-2 py-0.5 rounded-full shadow-sm">
-                  Won ${prizePerWinner.toFixed(2)}
+                  {winnerCount > 1
+                    ? `Won $${prizePerWinner.toFixed(2)} each`
+                    : `Won $${prizePerWinner.toFixed(2)}`}
                 </span>
               </div>
             )}
@@ -202,46 +371,101 @@ export default function Leaderboard() {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-xs sm:text-sm">
             <thead>
-              <tr className="bg-amber-100 text-gray-900">
-                <th className="px-1.5 py-1.5 border border-gray-300 text-center font-bold whitespace-nowrap">Total<br />Pts</th>
-                <th className="px-2 py-1.5 border border-gray-300 text-left font-bold whitespace-nowrap min-w-[110px]">Name</th>
+              <tr className="bg-yellow-100 text-gray-900">
+                <th className="px-2 py-1.5 border border-gray-300 text-center font-bold whitespace-nowrap">
+                  Total<br />Pts
+                </th>
+                <th className="px-2.5 py-1.5 border border-gray-300 text-left font-bold whitespace-nowrap min-w-[120px]">
+                  Name
+                </th>
                 {Array.from({ length: gamesCount }, (_, index) => (
-                  <th key={index} className="px-1 py-1.5 border border-gray-300 text-center font-bold text-xs whitespace-nowrap">
+                  <th
+                    key={index}
+                    className={`px-1.5 py-1.5 border border-gray-300 text-center font-bold text-xs whitespace-nowrap min-w-[46px] ${
+                      index < 4
+                        ? 'bg-blue-100'
+                        : index < 8
+                        ? 'bg-red-100'
+                        : index < 10
+                        ? 'bg-green-100'
+                        : 'bg-orange-100'
+                    }`}
+                  >
                     G{index + 1}
                   </th>
                 ))}
-                <th className="px-1.5 py-1.5 border border-gray-300 text-center font-bold whitespace-nowrap">TB</th>
+                <th className="px-2 py-1.5 border border-gray-300 text-center font-bold whitespace-nowrap">
+                  TB
+                </th>
               </tr>
             </thead>
             <tbody>
-              {playerScores.map((player) => (
-                <tr key={player.userName} className="bg-white hover:bg-gray-50 transition-colors">
-                  <td className="px-1.5 py-1 border border-gray-300 text-center font-bold">{player.totalPoints}</td>
-                  <td className="px-2 py-1 border border-gray-300 font-semibold text-gray-900 whitespace-nowrap truncate max-w-[130px]">
-                    {player.userName}
-                  </td>
-                  {player.gameScores.slice(0, gamesCount).map((team, index) => {
-                    const hasWinner = player.gameHasWinner[index];
-                    const earnedPoints = player.gamePoints[index];
-                    let cellClass = 'text-gray-900';
-                    if (hasWinner) {
-                      cellClass = earnedPoints > 0 ? 'bg-green-400 text-gray-900 font-bold' : 'bg-red-400 text-gray-900';
-                    }
-                    return (
-                      <td key={index} className={`px-1 py-1 border border-gray-300 text-center font-bold text-xs tracking-tight whitespace-nowrap ${cellClass}`}>
-                        {team}
-                      </td>
-                    );
-                  })}
-                  <td className="px-1.5 py-1 border border-gray-300 text-center font-bold">{player.tiebreaker ?? '-'}</td>
-                </tr>
-              ))}
+              {playerScores.map((player) => {
+                const isWinnerOrLeader = isTournamentComplete
+                  ? winningNames.includes(player.userName)
+                  : leaderNames.includes(player.userName);
+
+                const isTiebreakerWinner = tiebreakerWinners.has(player.userName);
+
+                return (
+                  <tr key={player.userName} className="bg-white hover:bg-gray-50 transition-colors">
+                    <td
+                      className={`px-2 py-1.5 border border-gray-300 text-center font-bold ${
+                        isWinnerOrLeader ? 'bg-green-400 text-gray-900' : 'text-gray-900'
+                      }`}
+                    >
+                      {player.totalPoints}
+                    </td>
+                    <td
+                      className={`px-2.5 py-1.5 border border-gray-300 whitespace-nowrap truncate max-w-[150px] ${
+                        isWinnerOrLeader ? 'bg-green-400 text-gray-900 font-bold' : 'text-gray-900 font-semibold'
+                      }`}
+                    >
+                      {player.userName}
+                      {isTournamentComplete && winningNames.includes(player.userName) && (
+                        <span className="ml-1 text-[10px] font-bold text-amber-800 bg-amber-200 px-1 py-0.2 rounded border border-amber-300">
+                          Win
+                        </span>
+                      )}
+                    </td>
+                    {player.gameScores.slice(0, gamesCount).map((team, index) => {
+                      const hasWinner = player.gameHasWinner[index];
+                      const earnedPoints = player.gamePoints[index];
+                      let cellClass = 'text-gray-900';
+                      if (hasWinner) {
+                        cellClass = earnedPoints > 0 ? 'bg-green-400 text-gray-900 font-bold' : 'bg-red-400 text-gray-900';
+                      } else if (team === '-') {
+                        cellClass = 'text-gray-400';
+                      }
+                      return (
+                        <td
+                          key={index}
+                          className={`px-1.5 py-1.5 border border-gray-300 text-center font-bold text-[11px] sm:text-xs tracking-tight whitespace-nowrap min-w-[46px] ${cellClass}`}
+                        >
+                          {team}
+                        </td>
+                      );
+                    })}
+                    <td
+                      className={`px-2 py-1.5 border border-gray-300 text-center font-bold ${
+                        isTiebreakerWinner ? 'bg-green-400 text-gray-900' : 'text-gray-900'
+                      }`}
+                    >
+                      {player.tiebreaker ?? '-'}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
             <tfoot>
-              <tr className="bg-amber-50">
-                <td className="px-2 py-1 border border-gray-300 font-bold text-gray-900 text-xs" colSpan={2}>Point Values</td>
+              <tr className="bg-yellow-100">
+                <td className="px-2.5 py-1.5 border border-gray-300 font-bold text-gray-900 text-xs" colSpan={2}>
+                  Total Possible Pts
+                </td>
                 {pointValues.slice(0, gamesCount).map((points, index) => (
-                  <td key={index} className="px-1 py-1 border border-gray-300 text-center font-bold text-xs">{points}</td>
+                  <td key={index} className="px-1.5 py-1.5 border border-gray-300 text-center font-bold text-xs">
+                    {points}
+                  </td>
                 ))}
                 <td className="border border-gray-300"></td>
               </tr>
@@ -249,7 +473,9 @@ export default function Leaderboard() {
                 <th className="border border-gray-300"></th>
                 <th className="border border-gray-300"></th>
                 {roundNames.slice(0, gamesCount).map((name, index) => (
-                  <th key={index} className="px-1 py-0.5 border border-gray-300 text-center text-[10px] font-bold text-gray-700 uppercase">{name}</th>
+                  <th key={index} className="px-1 py-0.5 border border-gray-300 text-center text-[10px] font-bold text-gray-700 uppercase">
+                    {name}
+                  </th>
                 ))}
                 <th className="border border-gray-300"></th>
               </tr>
@@ -257,6 +483,8 @@ export default function Leaderboard() {
           </table>
         </div>
       </div>
+
+      {playerScores.length === 0 && <div className="text-center py-12 text-gray-400">No submitted brackets yet.</div>}
     </div>
   );
 }
