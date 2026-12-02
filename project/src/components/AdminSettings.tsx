@@ -25,7 +25,6 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
   const [teams, setTeams] = useState<Team[]>([]);
   const [games, setGames] = useState<Game[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [activeTab, setActiveTab] = useState<'settings' | 'teams' | 'games' | 'players' | 'reset'>('settings');
   const [bulkRanks, setBulkRanks] = useState<Record<string, number | ''>>({});
@@ -71,7 +70,6 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
 
       setPlayers(playersRes.data || []);
     } catch (error) {
-      console.error('Error loading admin data:', error);
       setMessage('Error loading data');
     } finally {
       setLoading(false);
@@ -80,57 +78,46 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
 
   const handleSaveSettings = async () => {
     if (!isAdmin || !settings) return;
-    setSaving(true);
     try {
       await supabase.from('tournament_settings').update({ banner_year: bannerYear, deadline: new Date(deadline).toISOString() }).eq('id', settings.id);
       setMessage('Settings saved successfully!');
       await loadData();
     } catch (error) {
       setMessage('Error saving settings');
-    } finally {
-      setSaving(false);
     }
   };
 
   const handleSaveAllRanks = async () => {
-    setSaving(true);
     try {
       for (const [teamId, rank] of Object.entries(bulkRanks)) {
         const val = rank === '' ? null : Number(rank);
         await supabase.from('teams').update({ rank: val, seed: val }).eq('id', teamId);
       }
-      setMessage('All 12 seeds saved successfully!');
+      setMessage('All seeds saved successfully!');
       await loadData();
     } catch (error) {
       setMessage('Error saving team seeds');
-    } finally {
-      setSaving(false);
     }
   };
 
   const handleGenerateBracket = async () => {
-    setSaving(true);
     try {
-      const activeTeams = teams.map(t => ({ ...t, effectiveRank: Number(t.rank || t.seed || 99) }));
-      activeTeams.sort((a, b) => a.effectiveRank - b.effectiveRank);
-
-      if (activeTeams.length < 12) {
-        setMessage(`Requires 12 teams. Only found ${activeTeams.length}.`);
-        setSaving(false);
-        return;
-      }
-
       await supabase.from('games').delete().neq('id', '00000000-0000-0000-0000-000000000000');
 
+      const activeTeams = [...teams];
+      while (activeTeams.length < 12) {
+        activeTeams.push({ id: 'dummy', name: 'TBD', seed: activeTeams.length + 1, rank: activeTeams.length + 1, created_at: '' });
+      }
+
       const allGames = [
-        { round: 1, game_number: 1, team1_id: activeTeams[7].id, team2_id: activeTeams[8].id, winner_id: null },   // 8 vs 9
-        { round: 1, game_number: 2, team1_id: activeTeams[4].id, team2_id: activeTeams[11].id, winner_id: null },  // 5 vs 12
-        { round: 1, game_number: 3, team1_id: activeTeams[5].id, team2_id: activeTeams[10].id, winner_id: null },  // 6 vs 11
-        { round: 1, game_number: 4, team1_id: activeTeams[6].id, team2_id: activeTeams[9].id, winner_id: null },   // 7 vs 10
-        { round: 2, game_number: 1, team1_id: activeTeams[0].id, team2_id: null, winner_id: null }, // 1 vs Winner 8/9
-        { round: 2, game_number: 2, team1_id: activeTeams[3].id, team2_id: null, winner_id: null }, // 4 vs Winner 5/12
-        { round: 2, game_number: 3, team1_id: activeTeams[2].id, team2_id: null, winner_id: null }, // 3 vs Winner 6/11
-        { round: 2, game_number: 4, team1_id: activeTeams[1].id, team2_id: null, winner_id: null }, // 2 vs Winner 7/10
+        { round: 1, game_number: 1, team1_id: activeTeams[7].id === 'dummy' ? null : activeTeams[7].id, team2_id: activeTeams[8].id === 'dummy' ? null : activeTeams[8].id, winner_id: null },
+        { round: 1, game_number: 2, team1_id: activeTeams[4].id === 'dummy' ? null : activeTeams[4].id, team2_id: activeTeams[11].id === 'dummy' ? null : activeTeams[11].id, winner_id: null },
+        { round: 1, game_number: 3, team1_id: activeTeams[5].id === 'dummy' ? null : activeTeams[5].id, team2_id: activeTeams[10].id === 'dummy' ? null : activeTeams[10].id, winner_id: null },
+        { round: 1, game_number: 4, team1_id: activeTeams[6].id === 'dummy' ? null : activeTeams[6].id, team2_id: activeTeams[9].id === 'dummy' ? null : activeTeams[9].id, winner_id: null },
+        { round: 2, game_number: 1, team1_id: activeTeams[0].id === 'dummy' ? null : activeTeams[0].id, team2_id: null, winner_id: null },
+        { round: 2, game_number: 2, team1_id: activeTeams[3].id === 'dummy' ? null : activeTeams[3].id, team2_id: null, winner_id: null },
+        { round: 2, game_number: 3, team1_id: activeTeams[2].id === 'dummy' ? null : activeTeams[2].id, team2_id: null, winner_id: null },
+        { round: 2, game_number: 4, team1_id: activeTeams[1].id === 'dummy' ? null : activeTeams[1].id, team2_id: null, winner_id: null },
         { round: 3, game_number: 1, team1_id: null, team2_id: null, winner_id: null },
         { round: 3, game_number: 2, team1_id: null, team2_id: null, winner_id: null },
         { round: 4, game_number: 1, team1_id: null, team2_id: null, winner_id: null },
@@ -141,13 +128,10 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       await loadData();
     } catch (error) {
       setMessage('Error generating bracket');
-    } finally {
-      setSaving(false);
     }
   };
 
   const handleSaveWinner = async (game: Game) => {
-    setSaving(true);
     try {
       const newWinnerId = editingWinner || null;
       await supabase.from('games').update({ winner_id: newWinnerId }).eq('id', game.id);
@@ -156,8 +140,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       if (nextMapping) {
         const nextGame = games.find((g) => g.round === nextMapping.nextRound && g.game_number === nextMapping.nextGameNumber);
         if (nextGame) {
-          const updatePayload: Record<string, any> = { [nextMapping.slot]: newWinnerId };
-          await supabase.from('games').update(updatePayload).eq('id', nextGame.id);
+          await supabase.from('games').update({ [nextMapping.slot]: newWinnerId }).eq('id', nextGame.id);
         }
       }
 
@@ -170,8 +153,6 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       await loadData();
     } catch (error) {
       setMessage('Error saving winner');
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -189,7 +170,6 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
   };
 
   const handleResetTournament = async () => {
-    setSaving(true);
     try {
       await supabase.from('picks').delete().neq('id', '00000000-0000-0000-0000-000000000000');
       await supabase.from('payments').delete().neq('id', '00000000-0000-0000-0000-000000000000');
@@ -200,15 +180,10 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       await loadData();
     } catch (error) {
       setMessage('Error resetting tournament');
-    } finally {
-      setSaving(false);
     }
   };
 
-  if (!isAdmin) {
-    return <div className="p-6 max-w-4xl mx-auto"><div className="bg-red-50 p-6 text-center text-red-800 font-semibold">Access Denied</div></div>;
-  }
-
+  if (!isAdmin) return <div className="p-6 max-w-4xl mx-auto"><div className="bg-red-50 p-6 text-center text-red-800 font-semibold">Access Denied</div></div>;
   if (loading) return <div className="flex justify-center items-center h-96">Loading settings...</div>;
 
   return (
