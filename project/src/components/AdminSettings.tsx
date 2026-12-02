@@ -232,7 +232,8 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
     <div className="p-4 sm:p-6 max-w-5xl mx-auto font-sans text-gray-900">
       <div className="flex gap-2 mb-6 flex-wrap">
         <button onClick={() => setActiveTab('teams')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'teams' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Teams / Seeds</button>
-        <button onClick={() => setActiveTab('games')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'games' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Manage Games</button>
+        <button onClick={() => setActiveTab('games')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'games' // eslint-disable-line
+          ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Manage Games</button>
         <button onClick={() => setActiveTab('settings')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'settings' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Settings</button>
         <button onClick={() => setActiveTab('players')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'players' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Players</button>
         <button onClick={() => setActiveTab('reset')} className={`px-5 py-2 rounded-lg font-bold text-sm ${activeTab === 'reset' ? 'bg-red-600 text-white shadow' : 'bg-gray-200'}`}>Reset</button>
