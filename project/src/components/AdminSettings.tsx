@@ -28,7 +28,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
   const [message, setMessage] = useState('');
   const [activeTab, setActiveTab] = useState<'settings' | 'teams' | 'games' | 'players' | 'reset'>('teams');
   
-  const [seedMap, setSeedMap] = useState<Record<number, string>>({
+  const [seedNames, setSeedNames] = useState<Record<number, string>>({
     1: '', 2: '', 3: '', 4: '', 5: '', 6: '', 7: '', 8: '', 9: '', 10: '', 11: '', 12: ''
   });
 
@@ -65,9 +65,11 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       const map: Record<number, string> = { 1: '', 2: '', 3: '', 4: '', 5: '', 6: '', 7: '', 8: '', 9: '', 10: '', 11: '', 12: '' };
       loadedTeams.forEach(t => {
         const s = t.seed || t.rank;
-        if (s && s >= 1 && s <= 12) map[s] = t.name;
+        if (s && s >= 1 && s <= 12) {
+          map[s] = t.name;
+        }
       });
-      setSeedMap(map);
+      setSeedNames(map);
 
       setGames(gamesRes.data || []);
       setPlayers(playersRes.data || []);
@@ -95,14 +97,14 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
 
       const rows = [];
       for (let i = 1; i <= 12; i++) {
-        const teamName = seedMap[i]?.trim();
+        const teamName = seedNames[i]?.trim();
         if (teamName) {
           rows.push({ name: teamName, seed: i, rank: i });
         }
       }
 
       if (rows.length === 0) {
-        setMessage('Error: Please type at least one team name.');
+        setMessage('Error: Please enter at least one team name.');
         return;
       }
 
@@ -226,7 +228,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
             <button onClick={handleSaveSeeds} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow cursor-pointer">Save Playoff Seeds (1-12)</button>
             <button onClick={handleGenerate} className="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-3 rounded-xl shadow cursor-pointer">Generate 11-Game Bracket</button>
           </div>
-          <p className="text-xs text-gray-500 mb-4 font-semibold">Type any team name directly into the text box for each seed. Once entered, click "Save Playoff Seeds" and then "Generate 11-Game Bracket".</p>
+          <p className="text-xs text-gray-500 mb-4 font-semibold">Type any custom team name directly into the box for Seeds #1 through #12. Click "Save Playoff Seeds" to store them, then click "Generate 11-Game Bracket".</p>
 
           <div className="space-y-3">
             {Array.from({ length: 12 }, (_, i) => i + 1).map((s) => (
@@ -234,8 +236,8 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
                 <span className="w-24 font-black text-amber-700 text-sm">Seed #{s}</span>
                 <input
                   type="text"
-                  value={seedMap[s] || ''}
-                  onChange={(e) => setSeedMap({ ...seedMap, [s]: e.target.value })}
+                  value={seedNames[s] || ''}
+                  onChange={(e) => setSeedNames({ ...seedNames, [s]: e.target.value })}
                   className="flex-1 px-4 py-2 border-2 rounded-lg font-bold text-sm text-gray-900 bg-white"
                   placeholder={`Type team name for Seed #${s}...`}
                 />
