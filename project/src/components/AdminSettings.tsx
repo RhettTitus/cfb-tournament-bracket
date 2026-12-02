@@ -5,26 +5,6 @@ interface AdminSettingsProps {
   isAdmin: boolean;
 }
 
-const ALL_FBS_TEAMS = [
-  'Air Force', 'Akron', 'Alabama', 'Appalachian State', 'Arizona', 'Arizona State', 'Arkansas', 'Arkansas State',
-  'Army', 'Auburn', 'Ball State', 'Baylor', 'Boise State', 'Boston College', 'Bowling Green', 'Buffalo',
-  'BYU', 'California', 'Central Michigan', 'Charlotte', 'Cincinnati', 'Clemson', 'Coastal Carolina', 'Colorado',
-  'Colorado State', 'Duke', 'East Carolina', 'Eastern Michigan', 'FIU', 'Florida', 'Florida Atlantic', 'Florida State',
-  'Fresno State', 'Georgia', 'Georgia Southern', 'Georgia State', 'Georgia Tech', 'Hawaii', 'Houston', 'Illinois',
-  'Indiana', 'Iowa', 'Iowa State', 'James Madison', 'Kansas', 'Kansas State', 'Kent State', 'Kentucky',
-  'Liberty', 'Louisiana', 'Louisiana Tech', 'Louisville', 'LSU', 'Marshall', 'Maryland', 'Memphis',
-  'Miami (FL)', 'Miami (OH)', 'Michigan', 'Michigan State', 'Middle Tennessee', 'Minnesota', 'Mississippi State', 'Missouri',
-  'Navy', 'NC State', 'Nebraska', 'Nevada', 'New Mexico', 'New Mexico State', 'North Carolina', 'North Texas',
-  'Northern Illinois', 'Northwestern', 'Notre Dame', 'Ohio', 'Ohio State', 'Oklahoma', 'Oklahoma State', 'Old Dominion',
-  'Ole Miss', 'Oregon', 'Oregon State', 'Penn State', 'Pittsburgh', 'Purdue', 'Rice', 'Rutgers',
-  'Sam Houston', 'San Diego State', 'San Jose State', 'SMU', 'South Alabama', 'South Carolina', 'South Florida', 'Southern Miss',
-  'Stanford', 'Syracuse', 'TCU', 'Temple', 'Tennessee', 'Texas', 'Texas A&M', 'Texas State',
-  'Texas Tech', 'Toledo', 'Troy', 'Tulane', 'Tulsa', 'UAB', 'UCF', 'UCLA',
-  'UConn', 'UL Monroe', 'UNLV', 'USC', 'Utah', 'Utah State', 'UTEP', 'UTSA',
-  'Vanderbilt', 'Virginia', 'Virginia Tech', 'Wake Forest', 'Washington', 'Washington State', 'West Virginia', 'Western Kentucky',
-  'Western Michigan', 'Wisconsin', 'Wyoming'
-];
-
 const ADVANCEMENT_MAP: Record<string, { nextRound: number; nextGameNumber: number; slot: 'team1_id' | 'team2_id' }> = {
   '1-1': { nextRound: 2, nextGameNumber: 1, slot: 'team2_id' },
   '1-2': { nextRound: 2, nextGameNumber: 2, slot: 'team2_id' },
@@ -122,7 +102,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       }
 
       if (rows.length === 0) {
-        setMessage('Error: Please select at least one team.');
+        setMessage('Error: Please type at least one team name.');
         return;
       }
 
@@ -246,22 +226,19 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
             <button onClick={handleSaveSeeds} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow cursor-pointer">Save Playoff Seeds (1-12)</button>
             <button onClick={handleGenerate} className="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-3 rounded-xl shadow cursor-pointer">Generate 11-Game Bracket</button>
           </div>
-          <p className="text-xs text-gray-500 mb-4 font-semibold">Select an FBS team for each seed. Once saved, click "Generate 11-Game Bracket" to update the tournament tree.</p>
+          <p className="text-xs text-gray-500 mb-4 font-semibold">Type any team name directly into the text box for each seed. Once entered, click "Save Playoff Seeds" and then "Generate 11-Game Bracket".</p>
 
           <div className="space-y-3">
             {Array.from({ length: 12 }, (_, i) => i + 1).map((s) => (
               <div key={s} className="flex items-center gap-4 bg-gray-50 p-3 rounded-xl border">
                 <span className="w-24 font-black text-amber-700 text-sm">Seed #{s}</span>
-                <select
+                <input
+                  type="text"
                   value={seedMap[s] || ''}
                   onChange={(e) => setSeedMap({ ...seedMap, [s]: e.target.value })}
                   className="flex-1 px-4 py-2 border-2 rounded-lg font-bold text-sm text-gray-900 bg-white"
-                >
-                  <option value="">-- Choose FBS Team --</option>
-                  {ALL_FBS_TEAMS.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </select>
+                  placeholder={`Type team name for Seed #${s}...`}
+                />
               </div>
             ))}
           </div>
