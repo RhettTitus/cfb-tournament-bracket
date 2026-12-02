@@ -102,32 +102,53 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
 
   const handleGenerateBracket = async () => {
     try {
-      await supabase.from('games').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      // Map teams and assign a default fallback sequence index if ranks are missing
+      const activeTeams = teams.map((t, idx) => ({
+        ...t,
+        sortVal: Number(t.rank || t.seed || idx + 1)
+      }));
+      
+      activeTeams.sort((a, b) => a.sortVal - b.sortVal);
 
-      const activeTeams = [...teams];
-      while (activeTeams.length < 12) {
-        activeTeams.push({ id: 'dummy', name: 'TBD', seed: activeTeams.length + 1, rank: activeTeams.length + 1, created_at: '' });
+      if (activeTeams.length < 12) {
+        setMessage(`Error: Need at least 12 teams in the database. Found ${activeTeams.length}.`);
+        return;
       }
 
+      await supabase.from('games').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+
+      // 12-Team CFP Matchups mapping:
+      // Game 1: #8 vs #9
+      // Game 2: #5 vs #12
+      // Game 3: #6 vs #11
+      // Game 4: #7 vs #10
       const allGames = [
-        { round: 1, game_number: 1, team1_id: activeTeams[7].id === 'dummy' ? null : activeTeams[7].id, team2_id: activeTeams[8].id === 'dummy' ? null : activeTeams[8].id, winner_id: null },
-        { round: 1, game_number: 2, team1_id: activeTeams[4].id === 'dummy' ? null : activeTeams[4].id, team2_id: activeTeams[11].id === 'dummy' ? null : activeTeams[11].id, winner_id: null },
-        { round: 1, game_number: 3, team1_id: activeTeams[5].id === 'dummy' ? null : activeTeams[5].id, team2_id: activeTeams[10].id === 'dummy' ? null : activeTeams[10].id, winner_id: null },
-        { round: 1, game_number: 4, team1_id: activeTeams[6].id === 'dummy' ? null : activeTeams[6].id, team2_id: activeTeams[9].id === 'dummy' ? null : activeTeams[9].id, winner_id: null },
-        { round: 2, game_number: 1, team1_id: activeTeams[0].id === 'dummy' ? null : activeTeams[0].id, team2_id: null, winner_id: null },
-        { round: 2, game_number: 2, team1_id: activeTeams[3].id === 'dummy' ? null : activeTeams[3].id, team2_id: null, winner_id: null },
-        { round: 2, game_number: 3, team1_id: activeTeams[2].id === 'dummy' ? null : activeTeams[2].id, team2_id: null, winner_id: null },
-        { round: 2, game_number: 4, team1_id: activeTeams[1].id === 'dummy' ? null : activeTeams[1].id, team2_id: null, winner_id: null },
+        { round: 1, game_number: 1, team1_id: activeTeams[7].id, team2_id: activeTeams[8].id, winner_id: null },
+        { round: 1, game_number: 2, team1_id: activeTeams[4].id, team2_id: activeTeams[11].id, winner_id: null },
+        { round: 1, game_number: 3, team1_id: activeTeams[5].id, team2_id: activeTeams[10].id, winner_id: null },
+        { round: 1, game_number: 4, team1_id: activeTeams[6].id, team2_id: activeTeams[9].id, winner_id: null },
+        
+        // Quarterfinals (Top 4 seeds get byes: #1, #4, #3, #2)
+        { round: 2, game_number: 1, team1_id: activeTeams[0].id, team2_id: null, winner_id: null },
+        { round: 2, game_number: 2, team1_id: activeTeams[3].id, team2_id: null, winner_id: null },
+        { round: 2, game_number: 3, team1_id: activeTeams[2].id, team2_id: null, winner_id: null },
+        { round: 2, game_number: 4, team1_id: activeTeams[1].id, team2_id: null, winner_id: null },
+        
+        // Semifinals
         { round: 3, game_number: 1, team1_id: null, team2_id: null, winner_id: null },
         { round: 3, game_number: 2, team1_id: null, team2_id: null, winner_id: null },
+        
+        // Championship
         { round: 4, game_number: 1, team1_id: null, team2_id: null, winner_id: null },
       ];
 
-      await supabase.from('games').insert(allGames);
+      const { error } = await supabase.from('games').insert(allGames);
+      if (error) throw error;
+
       setMessage('12-team CFP bracket generated successfully!');
       await loadData();
-    } catch (error) {
-      setMessage('Error generating bracket');
+    } catch (error: any) {
+      setMessage('Error generating bracket: ' + (error.message || error));
     }
   };
 
