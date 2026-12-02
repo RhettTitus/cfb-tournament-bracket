@@ -261,4 +261,103 @@ export default function App() {
                 activeTab === 'payments' ? 'border-blue-700 text-[#0038b8] bg-blue-50/50' : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
               }`}
             >
-              <Do
+              <DollarSign className="w-4 h-4 text-green-600" />
+              Payments
+            </button>
+
+            {isAdmin && (
+              <button
+                onClick={() => setActiveTab('settings')}
+                className={`flex items-center gap-2 px-5 py-3 font-bold text-base uppercase tracking-wider transition-all border-b-2 whitespace-nowrap ${
+                  activeTab === 'settings' ? 'border-blue-700 text-[#0038b8] bg-blue-50/50' : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                }`}
+              >
+                <Settings className="w-4 h-4 text-gray-700" />
+                Settings
+              </button>
+            )}
+          </div>
+        </div>
+      </nav>
+
+      {/* MAIN CONTENT AREA */}
+      <main className="max-w-7xl mx-auto py-6 px-4 flex-1 w-full text-slate-900 print:p-0 print:m-0 print:max-w-none">
+        {activeTab === 'bracket' && (
+          <div className="space-y-12 print:space-y-0">
+            {hasMultipleEntries && (
+              <div className="bg-[#0b1b3d] border border-blue-900/80 rounded-xl p-3 flex items-center justify-between gap-3 text-white print:hidden">
+                <span className="text-xs sm:text-sm font-bold text-amber-300 uppercase tracking-wider">
+                  You have 2 Bracket Entries:
+                </span>
+                <div className="flex gap-2 flex-wrap">
+                  {userEntries.map((entry, idx) => (
+                    <a
+                      key={entry}
+                      href={`#bracket-${entry.replace(/\s+/g, '-')}`}
+                      className="px-3 py-1 bg-blue-600 hover:bg-blue-500 rounded-lg text-xs font-bold transition-colors flex items-center gap-1"
+                    >
+                      <ArrowDown className="w-3 h-3" /> Jump to Bracket #{idx + 1}
+                    </a>
+                  ))}
+                  <a
+                    href="#overlap-bracket"
+                    className="px-3 py-1 bg-amber-500 hover:bg-amber-600 rounded-lg text-xs font-black transition-colors flex items-center gap-1 text-slate-950 shadow"
+                  >
+                    <Layers className="w-3 h-3" /> Jump to Overlap Bracket
+                  </a>
+                </div>
+              </div>
+            )}
+
+            {userEntries.map((entryName, idx) => (
+              <Bracket
+                key={entryName}
+                isLocked={isLocked}
+                isAdmin={isAdmin}
+                userName={entryName}
+                bannerYear={settings?.banner_year || new Date().getFullYear().toString()}
+                entryNumber={idx + 1}
+                totalEntries={userEntries.length}
+                primaryUserName={userEntries[0]}
+              />
+            ))}
+
+            {hasMultipleEntries && (
+              <OverlapBracket
+                entry1={userEntries[0]}
+                entry2={userEntries[1]}
+                bannerYear={settings?.banner_year || new Date().getFullYear().toString()}
+              />
+            )}
+
+            {!hasMultipleEntries && (!isLocked || isAdmin) && (
+              <div className="text-center p-6 bg-[#0b1b3d] border-2 border-dashed border-amber-400/60 rounded-2xl print:hidden">
+                <h3 className="text-lg font-bold text-white mb-1">Want to enter a second bracket?</h3>
+                <p className="text-xs text-blue-200 mb-4">You can enter up to 2 brackets ($5.00 each) before kickoff.</p>
+                <button
+                  onClick={handleAddSecondBracket}
+                  className="px-6 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-sm uppercase tracking-wider rounded-xl transition-all shadow-lg inline-flex items-center gap-2"
+                >
+                  <PlusCircle className="w-4 h-4" /> Add 2nd Bracket
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'leaderboard' && <Leaderboard />}
+        {activeTab === 'payments' && <Payments isAdmin={isAdmin} />}
+        {activeTab === 'settings' && <AdminSettings isAdmin={isAdmin} />}
+      </main>
+
+      {/* FOOTER */}
+      <footer className="bg-slate-950 text-white py-5 border-t border-slate-800 mt-auto font-['Barlow_Condensed'] print:hidden">
+        <div className="max-w-7xl mx-auto px-4 text-center">
+          <p className="text-slate-400 text-sm sm:text-base uppercase tracking-wider">
+            College Football Playoff {settings?.banner_year || new Date().getFullYear()} | Entry Fee: $5.00 per bracket | Maximum 2 entries per player
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+}
