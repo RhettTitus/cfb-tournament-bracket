@@ -1,11 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error('Missing Supabase environment variables');
-}
+// Hardcoded to prevent environment variable mismatch issues on Vercel
+const supabaseUrl = 'https://ugkrwpktydzwgnazqrim.supabase.co';
+const supabaseAnonKey = 'sb_publishable_0nptpd5QrgFgdwZ3aEnjsg_dmPeQVdy';
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
@@ -14,7 +11,7 @@ export interface User {
   display_name: string;
   email: string;
   is_admin: boolean;
-  password?: string | null; //
+  password?: string | null;
   created_at: string;
   tiebreaker_score?: number | null;
   bracket_submitted?: boolean;
