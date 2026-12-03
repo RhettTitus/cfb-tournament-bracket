@@ -12,6 +12,96 @@ interface BracketProps {
   primaryUserName?: string;
 }
 
+interface EspnTeamMeta {
+  id: string;
+  color: string;
+  defaultLogo: string;
+  darkLogo: string;
+}
+
+const normalizeName = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/['’.]/g, '')
+    .trim()
+    .toLowerCase();
+
+const TEAM_ALIASES: Record<string, string[]> = {
+  'miami (fl)': ['miami', 'miami (fl)'],
+  miami: ['miami', 'miami (fl)'],
+  'appalachian state': ['app state', 'appalachian state'],
+  umass: ['massachusetts', 'umass'],
+  uconn: ['uconn', 'connecticut'],
+  'ul monroe': ['ul monroe', 'louisiana monroe', 'louisiana-monroe'],
+  'southern miss': ['southern miss', 'southern mississippi'],
+  'ole miss': ['ole miss', 'mississippi'],
+  fiu: ['fiu', 'florida international'],
+  ucf: ['ucf', 'central florida'],
+};
+
+let cachedEspnDirectory: Record<string, EspnTeamMeta> | null = null;
+
+async function fetchEspnTeamDirectory(): Promise<Record<string, EspnTeamMeta>> {
+  if (cachedEspnDirectory) return cachedEspnDirectory;
+
+  try {
+    const res = await fetch(
+      'https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams?limit=750'
+    );
+    const json = await res.json();
+    const rawTeams = json?.sports?.[0]?.leagues?.[0]?.teams || [];
+    const dir: Record<string, EspnTeamMeta> = {};
+
+    for (const entry of rawTeams) {
+      const t = entry?.team;
+      if (!t?.id) continue;
+
+      const logos = t.logos || [];
+      const defaultLogo =
+        logos.find((l: { rel?: string[]; href?: string }) => l.rel?.includes('default'))?.href ||
+        logos[0]?.href ||
+        `https://a.espncdn.com/i/teamlogos/ncaa/500/${t.id}.png`;
+      const darkLogo =
+        logos.find((l: { rel?: string[]; href?: string }) => l.rel?.includes('dark'))?.href ||
+        defaultLogo;
+      const color = t.color ? `#${String(t.color).replace('#', '')}` : '#1e293b';
+
+      const meta: EspnTeamMeta = {
+        id: String(t.id),
+        color,
+        defaultLogo,
+        darkLogo,
+      };
+
+      const keys = [t.location, t.shortDisplayName, t.displayName]
+        .filter(Boolean)
+        .map((k: string) => normalizeName(k));
+
+      for (const k of keys) {
+        if (!dir[k]) dir[k] = meta;
+      }
+    }
+
+    cachedEspnDirectory = dir;
+    return dir;
+  } catch {
+    return {};
+  }
+}
+
+function getTeamMeta(teamName: string, dir: Record<string, EspnTeamMeta>): EspnTeamMeta | null {
+  const norm = normalizeName(teamName);
+  if (dir[norm]) return dir[norm];
+  const aliases = TEAM_ALIASES[norm];
+  if (aliases) {
+    for (const alias of aliases) {
+      if (dir[alias]) return dir[alias];
+    }
+  }
+  return null;
+}
+
 export default function Bracket({
   isLocked,
   isAdmin = false,
@@ -22,6 +112,7 @@ export default function Bracket({
   const [games, setGames] = useState<Game[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [picks, setPicks] = useState<Map<string, string>>(new Map());
+  const [espnDir, setEspnDir] = useState<Record<string, EspnTeamMeta>>({});
   const [loading, setLoading] = useState(true);
   const [tiebreaker, setTiebreaker] = useState<number | ''>('');
   const [bracketSubmitted, setBracketSubmitted] = useState(false);
@@ -30,6 +121,7 @@ export default function Bracket({
 
   useEffect(() => {
     loadBracketData();
+    fetchEspnTeamDirectory().then(setEspnDir);
   }, [userName, isLocked]);
 
   const loadBracketData = async () => {
@@ -272,39 +364,92 @@ export default function Bracket({
 
   const champion = getPickedTeamForGame(r4g1?.id);
 
-  const slotW = 160;
-  const colX = [30, 240, 450, 660];
-  const champX = 870;
+  const slotW = 190;
+  const slotH = 34;
+  const colX = [25, 255, 485, 715];
+  const champX = 945;
 
-  const SvgTeamSlot = ({ x, y, team, gameId, isSelected, label }: { x: number; y: number; team: Team | null; gameId?: string; isSelected?: boolean; label?: string; }) => {
+  const SvgTeamSlot = ({
+    x,
+    y,
+    team,
+    gameId,
+    isSelected,
+    label,
+  }: {
+    x: number;
+    y: number;
+    team: Team | null;
+    gameId?: string;
+    isSelected?: boolean;
+    label?: string;
+  }) => {
     const isClickDisabled = (isLocked && !isAdmin) || bracketSubmitted || !gameId;
+    const meta = team ? getTeamMeta(team.name, espnDir) : null;
 
     return (
       <g>
-        <line x1={x} y1={y} x2={x + slotW} y2={y} stroke="#0f172a" strokeWidth="2.5" strokeLinecap="square" />
         {label && (
-          <text x={x} y={y - 32} fill="#64748b" fontSize="9" fontWeight="800" letterSpacing="0.5">
+          <text x={x} y={y - 22} fill="#64748b" fontSize="9" fontWeight="800" letterSpacing="0.5">
             {label}
           </text>
         )}
-        <foreignObject x={x} y={y - 28} width={slotW} height={28}>
+        <foreignObject x={x} y={y - slotH / 2} width={slotW} height={slotH}>
           {team ? (
             <button
               type="button"
               onClick={() => gameId && handleTeamSelection(gameId, team.id)}
               disabled={isClickDisabled}
-              className={`w-full h-full flex items-center justify-between px-1 text-[13px] font-black uppercase transition-colors tracking-tight select-none ${
-                isSelected ? 'bg-amber-100 text-amber-950 font-black' : 'text-slate-900 hover:bg-slate-100'
+              className={`w-full h-full flex items-stretch overflow-hidden rounded shadow-sm transition-all select-none ${
+                isSelected
+                  ? 'ring-2 ring-amber-400 shadow-md brightness-110'
+                  : 'border border-slate-700 hover:ring-2 hover:ring-amber-300'
               } ${isClickDisabled ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'}`}
             >
-              <span className="truncate">
-                <span className="font-extrabold text-amber-600 mr-1">#{team.rank || team.seed}</span>
-                <span>{team.name}</span>
+              {/* Gold Seed Badge */}
+              <span className="w-7 flex-shrink-0 bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center">
+                {team.rank || team.seed}
               </span>
-              {isSelected && <Check className="w-3.5 h-3.5 text-amber-600 flex-shrink-0 ml-1 print:hidden" />}
+
+              {/* Team Primary Color + Official Logo Box */}
+              <span
+                className="w-8 flex-shrink-0 flex items-center justify-center p-1"
+                style={{ backgroundColor: meta?.color || '#334155' }}
+              >
+                {meta ? (
+                  <img
+                    src={meta.darkLogo}
+                    alt={team.name}
+                    onError={(e) => {
+                      if (e.currentTarget.src !== meta.defaultLogo) {
+                        e.currentTarget.src = meta.defaultLogo;
+                      }
+                    }}
+                    className="w-full h-full object-contain drop-shadow-sm"
+                  />
+                ) : (
+                  <span className="text-[10px] font-black text-white">
+                    {team.name.slice(0, 2).toUpperCase()}
+                  </span>
+                )}
+              </span>
+
+              {/* Dark Team Name Bar */}
+              <span
+                className={`flex-1 flex items-center justify-between px-2 text-[11.5px] font-black uppercase tracking-tight truncate ${
+                  isSelected ? 'bg-slate-950 text-amber-300' : 'bg-slate-900 text-white'
+                }`}
+              >
+                <span className="truncate">{team.name}</span>
+                {isSelected && (
+                  <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 ml-1 print:hidden" />
+                )}
+              </span>
             </button>
           ) : (
-            <div className="w-full h-full flex items-center px-1 text-xs text-slate-400 italic select-none">—</div>
+            <div className="w-full h-full flex items-center px-3 rounded bg-slate-100 border border-slate-300 text-xs text-slate-400 font-semibold italic select-none">
+              TBD
+            </div>
           )}
         </foreignObject>
       </g>
@@ -313,16 +458,21 @@ export default function Bracket({
 
   const renderConnector = (x1: number, y1: number, y2: number, nextX: number) => {
     const startX = x1 + slotW;
-    const connectorX = startX + 22;
+    const connectorX = startX + 20;
     const midY = (y1 + y2) / 2;
-    const r = 12;
+    const r = 10;
     return (
       <path
         d={`M ${startX} ${y1} H ${connectorX - r} Q ${connectorX} ${y1} ${connectorX} ${y1 + r} V ${midY - r} Q ${connectorX} ${midY} ${connectorX + r} ${midY} H ${nextX} M ${startX} ${y2} H ${connectorX - r} Q ${connectorX} ${y2} ${connectorX} ${y2 - r} V ${midY + r} Q ${connectorX} ${midY} ${connectorX + r} ${midY} H ${nextX}`}
-        fill="none" stroke="#0f172a" strokeWidth="2.5" strokeLinecap="round"
+        fill="none"
+        stroke="#334155"
+        strokeWidth="2"
+        strokeLinecap="round"
       />
     );
   };
+
+  const champMeta = champion ? getTeamMeta(champion.name, espnDir) : null;
 
   return (
     <div id={`bracket-${userName.replace(/\s+/g, '-')}`} style={{ pageBreakAfter: 'always' }} className="bg-[#0b1b3d] rounded-2xl shadow-xl p-4 sm:p-6 border border-blue-900/60 mb-8 text-slate-100 print:bg-white print:text-black print:border-none print:shadow-none print:p-0 print:m-0 print:block">
@@ -351,7 +501,7 @@ export default function Bracket({
               )}
             </h2>
             <p className="text-xs text-blue-200 print:hidden">
-              {bracketSubmitted ? 'Bracket picks locked in. Click "Change Picks" below to modify.' : 'Click any team on the tree below to advance them'}
+              {bracketSubmitted ? 'Bracket picks locked in. Click "Change Picks" below to modify.' : 'Click any team card on the tree below to advance them'}
             </p>
           </div>
         </div>
@@ -393,21 +543,21 @@ export default function Bracket({
       )}
 
       {/* SVG Bracket Tree */}
-      <div className="w-full bg-white rounded-xl p-3 sm:p-5 overflow-x-auto shadow-inner border border-gray-300 text-slate-900 mb-6 print:border-none print:shadow-none print:p-0 print:m-0 print:w-full print:h-[90vh] print:flex print:items-center print:justify-center print:overflow-hidden">
-        <div className="w-full min-w-[800px] print:min-w-0 print:w-full print:flex print:justify-center">
-          <svg className="w-full h-auto block print:w-auto print:max-h-[90vh]" viewBox="0 0 1070 960" preserveAspectRatio="xMidYMid meet">
-            <text x="535" y="14" textAnchor="middle" fill="#0f172a" fontSize="28" fontWeight="900" className="hidden print:block">{userName} - CFP Bracket {entryNumber}</text>
+      <div className="w-full bg-slate-50 rounded-xl p-3 sm:p-5 overflow-x-auto shadow-inner border border-gray-300 text-slate-900 mb-6 print:border-none print:shadow-none print:p-0 print:m-0 print:w-full print:h-[90vh] print:flex print:items-center print:justify-center print:overflow-hidden">
+        <div className="w-full min-w-[850px] print:min-w-0 print:w-full print:flex print:justify-center">
+          <svg className="w-full h-auto block print:w-auto print:max-h-[90vh]" viewBox="0 0 1160 980" preserveAspectRatio="xMidYMid meet">
+            <text x="580" y="14" textAnchor="middle" fill="#0f172a" fontSize="28" fontWeight="900" className="hidden print:block">{userName} - CFP Bracket {entryNumber}</text>
 
             {/* Column Headers */}
             {['FIRST ROUND (CAMPUS)', 'QUARTERFINALS', 'SEMIFINALS', 'CHAMPIONSHIP'].map((title, idx) => (
               <g key={idx}>
-                <rect x={colX[idx] - 6} y={16} width={172} height={32} rx={16} fill="#ffffff" stroke="#f59e0b" strokeWidth="2" />
-                <text x={colX[idx] + 80} y={33} textAnchor="middle" fill="#0f172a" fontSize="10.5" fontWeight="900" letterSpacing="0.3" alignmentBaseline="middle">{title}</text>
+                <rect x={colX[idx]} y={16} width={slotW} height={32} rx={16} fill="#ffffff" stroke="#f59e0b" strokeWidth="2" />
+                <text x={colX[idx] + slotW / 2} y={33} textAnchor="middle" fill="#0f172a" fontSize="11" fontWeight="900" letterSpacing="0.3" alignmentBaseline="middle">{title}</text>
               </g>
             ))}
 
-            {/* Bracket Tree shifted down 55px for clean spacing below headers */}
-            <g transform="translate(0, 55)">
+            {/* Bracket Tree */}
+            <g transform="translate(0, 60)">
               {/* TOP HALF: Matchup 1 (#8 vs #9 -> Winner plays #1) */}
               <SvgTeamSlot x={colX[0]} y={110} team={s8} gameId={r1g1?.id} isSelected={winnerR1G1?.rank === 8 || winnerR1G1?.seed === 8} />
               <SvgTeamSlot x={colX[0]} y={190} team={s9} gameId={r1g1?.id} isSelected={winnerR1G1?.rank === 9 || winnerR1G1?.seed === 9} />
@@ -459,22 +609,49 @@ export default function Bracket({
               <SvgTeamSlot x={colX[3]} y={650} team={winnerR3G2} gameId={r4g1?.id} isSelected={champion?.id === winnerR3G2?.id && !!winnerR3G2} />
               {renderConnector(colX[3], 210, 650, champX)}
 
-              {/* CHAMPION PODIUM */}
-              <text x={colX[3] + 80} y={435} textAnchor="middle" fill="#0f172a" fontSize="15" fontWeight="900" letterSpacing="1">CFP FINAL</text>
-              <line x1={champX} y1={430} x2={champX + slotW} y2={430} stroke="#f59e0b" strokeWidth="3" strokeLinecap="square" />
-              <foreignObject x={champX} y={400} width={slotW} height={28}>
-                <div className="w-full h-full flex items-center justify-between px-1.5 text-[13px] font-black uppercase text-amber-600 bg-amber-50 rounded border border-amber-300 select-none">
-                  {champion ? (
-                    <span className="truncate">
-                      <span className="font-extrabold mr-1">#{champion.rank || champion.seed}</span>
-                      <span>{champion.name}</span>
+              {/* CENTER BRANDING */}
+              <text x={colX[3] + slotW / 2} y={425} textAnchor="middle" fill="#0f172a" fontSize="13" fontWeight="900" letterSpacing="1">COLLEGE FOOTBALL</text>
+              <text x={colX[3] + slotW / 2} y={445} textAnchor="middle" fill="#d97706" fontSize="16" fontWeight="900" letterSpacing="1">PLAYOFF FINAL</text>
+
+              {/* NATIONAL CHAMPION PODIUM */}
+              <text x={champX + slotW / 2} y={395} textAnchor="middle" fill="#d97706" fontSize="13" fontWeight="900" letterSpacing="0.8">🏆 NATIONAL CHAMPION</text>
+              <foreignObject x={champX} y={408} width={slotW} height={44}>
+                {champion ? (
+                  <div className="w-full h-full flex items-stretch overflow-hidden rounded-lg border-2 border-amber-400 shadow-lg">
+                    <span className="w-8 flex-shrink-0 bg-amber-400 text-slate-950 font-black text-sm flex items-center justify-center">
+                      {champion.rank || champion.seed}
                     </span>
-                  ) : (
-                    <span className="text-slate-400 italic text-xs">—</span>
-                  )}
-                </div>
+                    <span
+                      className="w-10 flex-shrink-0 flex items-center justify-center p-1"
+                      style={{ backgroundColor: champMeta?.color || '#334155' }}
+                    >
+                      {champMeta ? (
+                        <img
+                          src={champMeta.darkLogo}
+                          alt={champion.name}
+                          onError={(e) => {
+                            if (e.currentTarget.src !== champMeta.defaultLogo) {
+                              e.currentTarget.src = champMeta.defaultLogo;
+                            }
+                          }}
+                          className="w-full h-full object-contain"
+                        />
+                      ) : (
+                        <span className="text-xs font-black text-white">
+                          {champion.name.slice(0, 2).toUpperCase()}
+                        </span>
+                      )}
+                    </span>
+                    <span className="flex-1 bg-slate-950 text-amber-300 flex items-center px-2.5 text-xs font-black uppercase tracking-tight truncate">
+                      <span className="truncate">{champion.name}</span>
+                    </span>
+                  </div>
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center rounded-lg border-2 border-dashed border-amber-400 bg-amber-50 text-xs font-bold text-amber-700 italic select-none">
+                    Pick Champion
+                  </div>
+                )}
               </foreignObject>
-              <text x={champX + 80} y={455} textAnchor="middle" fill="#d97706" fontSize="13.5" fontWeight="900" letterSpacing="0.5">🏆 NATIONAL CHAMPION</text>
             </g>
           </svg>
         </div>
