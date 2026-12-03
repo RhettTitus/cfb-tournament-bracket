@@ -106,6 +106,7 @@ export default function Bracket({
   isLocked,
   isAdmin = false,
   userName,
+  bannerYear,
   entryNumber = 1,
   totalEntries = 1,
 }: BracketProps) {
@@ -475,32 +476,52 @@ export default function Bracket({
   const champMeta = champion ? getTeamMeta(champion.name, espnDir) : null;
 
   return (
-    <div id={`bracket-${userName.replace(/\s+/g, '-')}`} style={{ pageBreakAfter: 'always' }} className="bg-[#0b1b3d] rounded-2xl shadow-xl p-4 sm:p-6 border border-blue-900/60 mb-8 text-slate-100 print:bg-white print:text-black print:border-none print:shadow-none print:p-0 print:m-0 print:block">
-      
+    <div
+      id={`bracket-${userName.replace(/\s+/g, '-')}`}
+      className={`bg-[#0b1b3d] rounded-2xl shadow-xl p-4 sm:p-6 border border-blue-900/60 mb-8 text-slate-100 print:bg-white print:text-black print:border-none print:shadow-none print:p-0 print:m-0 print:block print:break-inside-avoid ${
+        totalEntries > 1 ? 'print:break-after-page' : ''
+      }`}
+    >
       <style type="text/css" media="print">
         {`
-          @page { size: landscape; margin: 0.5in; }
-          html, body { background: white !important; color: black !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          @page { size: landscape; margin: 0.25in; }
+          html, body {
+            background: white !important;
+            color: black !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            height: auto !important;
+            min-height: 0 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
           header, nav, footer { display: none !important; }
+          .cfp-print-svg {
+            width: 100% !important;
+            height: auto !important;
+            max-height: 7.1in !important;
+            display: block !important;
+            margin: 0 auto !important;
+          }
         `}
       </style>
 
-      {/* Title & Entry Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-blue-900/80 print:border-gray-300">
+      {/* Screen Title & Entry Header (hidden on print) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-blue-900/80 print:hidden">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-400 font-black text-lg print:border-none print:bg-amber-100 print:text-amber-800">
+          <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-400 font-black text-lg">
             #{entryNumber}
           </div>
           <div>
-            <h2 className="text-xl font-black text-white uppercase tracking-tight flex items-center gap-2 print:text-black">
+            <h2 className="text-xl font-black text-white uppercase tracking-tight flex items-center gap-2">
               <span>{userName}</span>
               {totalEntries && totalEntries > 1 && (
-                <span className="text-xs font-bold text-amber-400 bg-amber-950/60 px-2.5 py-0.5 rounded-full border border-amber-500/30 print:border-amber-500">
+                <span className="text-xs font-bold text-amber-400 bg-amber-950/60 px-2.5 py-0.5 rounded-full border border-amber-500/30">
                   Entry {entryNumber} of {totalEntries}
                 </span>
               )}
             </h2>
-            <p className="text-xs text-blue-200 print:hidden">
+            <p className="text-xs text-blue-200">
               {bracketSubmitted ? 'Bracket picks locked in. Click "Change Picks" below to modify.' : 'Click any team card on the tree below to advance them'}
             </p>
           </div>
@@ -509,12 +530,12 @@ export default function Bracket({
         <div className="flex items-center gap-3">
           <button
             onClick={() => window.print()}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 rounded-lg text-xs font-bold transition-all shadow-sm print:hidden"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" /> Print
           </button>
-          
-          <div className="print:hidden">
+
+          <div>
             {isLocked && !isAdmin ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-red-950/60 text-red-300 border border-red-800">
                 <Lock className="w-3.5 h-3.5" /> Brackets Locked
@@ -532,6 +553,11 @@ export default function Bracket({
         </div>
       </div>
 
+      {/* Compact Print-Only Title */}
+      <div className="hidden print:block text-center text-base font-black uppercase tracking-wide text-slate-900 mb-1">
+        {userName} — {bannerYear} College Football Playoff Bracket {totalEntries > 1 ? `(Entry ${entryNumber} of ${totalEntries})` : ''}
+      </div>
+
       {submitMessage && (
         <div
           className={`mb-4 rounded-lg p-3 text-center text-sm font-semibold border print:hidden ${
@@ -543,11 +569,9 @@ export default function Bracket({
       )}
 
       {/* SVG Bracket Tree */}
-      <div className="w-full bg-slate-50 rounded-xl p-3 sm:p-5 overflow-x-auto shadow-inner border border-gray-300 text-slate-900 mb-6 print:border-none print:shadow-none print:p-0 print:m-0 print:w-full print:h-[90vh] print:flex print:items-center print:justify-center print:overflow-hidden">
-        <div className="w-full min-w-[850px] print:min-w-0 print:w-full print:flex print:justify-center">
-          <svg className="w-full h-auto block print:w-auto print:max-h-[90vh]" viewBox="0 0 1160 980" preserveAspectRatio="xMidYMid meet">
-            <text x="580" y="14" textAnchor="middle" fill="#0f172a" fontSize="28" fontWeight="900" className="hidden print:block">{userName} - CFP Bracket {entryNumber}</text>
-
+      <div className="w-full bg-slate-50 rounded-xl p-3 sm:p-5 overflow-x-auto shadow-inner border border-gray-300 text-slate-900 mb-6 print:bg-white print:border-none print:shadow-none print:p-0 print:m-0 print:overflow-visible">
+        <div className="w-full min-w-[850px] print:min-w-0 print:w-full">
+          <svg className="cfp-print-svg w-full h-auto block" viewBox="0 0 1160 930" preserveAspectRatio="xMidYMid meet">
             {/* Column Headers */}
             {['FIRST ROUND (CAMPUS)', 'QUARTERFINALS', 'SEMIFINALS', 'CHAMPIONSHIP'].map((title, idx) => (
               <g key={idx}>
