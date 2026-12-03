@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { DollarSign, Trophy } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { useEffect, useState, useCallback } from 'react';
+import { DollarSign, Trophy, Radio } from 'lucide-react';
+import { supabase, syncLiveCfpGames, LiveGameInfo } from '../lib/supabase';
 
 const teamAbbreviations: Record<string, string> = {
   'Air Force': 'AFA',
@@ -91,6 +91,7 @@ const teamAbbreviations: Record<string, string> = {
   'Ole Miss': 'MISS',
   Oregon: 'ORE',
   'Oregon State': 'ORST',
+  Penn: 'PENN',
   'Penn State': 'PSU',
   Pittsburgh: 'PITT',
   Purdue: 'PUR',
@@ -150,7 +151,6 @@ function getTeamAbbrev(name: string): string {
   return name.trim().slice(0, 4).toUpperCase();
 }
 
-// Point values for 11 CFP games: 4 First Round (2pts), 4 Quarterfinals (4pts), 2 Semifinals (8pts), 1 Championship (16pts)
 const pointValues = [2, 2, 2, 2, 4, 4, 4, 4, 8, 8, 16];
 
 const roundNames = [
@@ -196,14 +196,11 @@ export default function Leaderboard() {
   const [totalPot, setTotalPot] = useState(0);
   const [adminTiebreaker, setAdminTiebreaker] = useState<number | null>(null);
   const [isTournamentComplete, setIsTournamentComplete] = useState(false);
+  const [liveGames, setLiveGames] = useState<LiveGameInfo[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadLeaderboard();
-  }, []);
-
-  const loadLeaderboard = async () => {
-    setLoading(true);
+  const loadLeaderboard = useCallback(async (showSpinner: boolean = false) => {
+    if (showSpinner) setLoading(true);
     try {
       const [usersRes, picksRes, gamesRes, teamsRes, paymentsRes, settingsRes] = await Promise.all([
         supabase.from('users').select('display_name, bracket_submitted, tiebreaker_score').eq('bracket_submitted', true),
@@ -266,9 +263,29 @@ export default function Leaderboard() {
     } catch (error) {
       console.error('Error loading leaderboard:', error);
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
-  };
+  }, []);
+
+  const runLiveSync = useCallback(async () => {
+    const { liveGames: latestLive, updatedCount } = await syncLiveCfpGames();
+    setLiveGames(latestLive);
+    if (updatedCount > 0) {
+      await loadLeaderboard(false);
+    }
+  }, [loadLeaderboard]);
+
+  useEffect(() => {
+    loadLeaderboard(true).then(() => {
+      runLiveSync();
+    });
+
+    const interval = setInterval(() => {
+      runLiveSync();
+    }, 60000);
+
+    return () => clearInterval(interval);
+  }, [loadLeaderboard, runLiveSync]);
 
   if (loading) {
     return <div className="flex justify-center items-center h-96 text-gray-300 font-semibold">Loading leaderboard...</div>;
@@ -318,6 +335,43 @@ export default function Leaderboard() {
 
   return (
     <div className="p-2 sm:p-4 max-w-[1400px] mx-auto">
+      {/* Live Scoreboard Strip (shows automatically whenever ESPN has matching CFP games) */}
+      {liveGames.length > 0 && (
+        <div className="mb-5 bg-[#0b1b3d] border border-blue-900/80 rounded-xl p-3 shadow-lg">
+          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300 mb-2.5">
+            <Radio className="w-4 h-4 text-red-400 animate-pulse" />
+            Live Playoff Scoreboard (Auto-updates every 60s)
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+            {liveGames.map((lg) => (
+              <div key={lg.gameId} className="bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white text-xs">
+                <div className="flex justify-between items-center mb-1.5">
+                  <span
+                    className={`font-black uppercase text-[10px] px-1.5 py-0.5 rounded ${
+                      lg.state === 'in'
+                        ? 'bg-red-600 text-white'
+                        : lg.completed
+                        ? 'bg-green-700 text-white'
+                        : 'bg-slate-700 text-slate-300'
+                    }`}
+                  >
+                    {lg.state === 'in' ? `LIVE • ${lg.statusText}` : lg.statusText}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center font-bold">
+                  <span className="truncate mr-2">{lg.team1Name}</span>
+                  <span className="font-mono text-sm text-amber-300">{lg.state === 'pre' ? '-' : lg.score1}</span>
+                </div>
+                <div className="flex justify-between items-center font-bold mt-0.5">
+                  <span className="truncate mr-2">{lg.team2Name}</span>
+                  <span className="font-mono text-sm text-amber-300">{lg.state === 'pre' ? '-' : lg.score2}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="mb-4 flex flex-wrap gap-3 justify-center">
         <div className="bg-blue-50 border-2 border-blue-300 rounded-lg p-3 text-center min-w-36 shadow-sm">
           <div className="text-xs text-blue-700 font-medium mb-0.5">Total Players</div>
