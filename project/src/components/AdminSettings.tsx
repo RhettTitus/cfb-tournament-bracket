@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { supabase, TournamentSettings, Team, Game } from '../lib/supabase';
+import { RefreshCw } from 'lucide-react';
+import { supabase, syncLiveCfpGames, LiveGameInfo, TournamentSettings, Team, Game } from '../lib/supabase';
 
 interface AdminSettingsProps {
   isAdmin: boolean;
@@ -159,6 +160,8 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
   const [deadline, setDeadline] = useState('');
   const [teams, setTeams] = useState<Team[]>([]);
   const [games, setGames] = useState<Game[]>([]);
+  const [liveGames, setLiveGames] = useState<LiveGameInfo[]>([]);
+  const [syncing, setSyncing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [activeTab, setActiveTab] = useState<'settings' | 'teams' | 'games' | 'players' | 'reset'>('teams');
@@ -215,6 +218,26 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
       setMessage('Error loading data');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSyncLive = async () => {
+    setSyncing(true);
+    try {
+      const { liveGames: latest, updatedCount } = await syncLiveCfpGames({ forceSync: true });
+      setLiveGames(latest);
+      if (updatedCount > 0) {
+        setMessage(`Live sync complete! Updated ${updatedCount} bracket slot(s) from ESPN.`);
+        await loadData();
+      } else if (latest.length > 0) {
+        setMessage(`Checked ESPN: ${latest.length} matching CFP game(s) found (no newly completed winners yet).`);
+      } else {
+        setMessage('Checked ESPN: No matching live/postseason CFP games found right now.');
+      }
+    } catch {
+      setMessage('Error syncing with ESPN');
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -351,6 +374,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
         await supabase.from('tournament_settings').update({ tiebreaker_score: null }).eq('id', settings.id);
       }
       setTiebreakerScore('');
+      setLiveGames([]);
       setMessage('Tournament reset complete. All teams, games, picks, and players cleared.');
       setConfirmReset(false);
       loadData();
@@ -405,7 +429,17 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
 
       {activeTab === 'games' && (
         <div className="bg-white rounded-xl shadow-md p-6 space-y-4">
-          <h2 className="font-black text-lg mb-2">Game Results & Advancement</h2>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
+            <h2 className="font-black text-lg">Game Results & Advancement</h2>
+            <button
+              onClick={handleSyncLive}
+              disabled={syncing}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-xs uppercase tracking-wider rounded-lg shadow cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+              {syncing ? 'Syncing ESPN...' : 'Sync Live Scores from ESPN'}
+            </button>
+          </div>
           {games.length === 0 && (
             <p className="text-sm text-gray-500">No games generated yet. Save all 12 seeds in "Teams / Seeds" and click "Generate 11-Game Bracket".</p>
           )}
@@ -413,13 +447,22 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
             const t1 = teams.find((t) => t.id === g.team1_id);
             const t2 = teams.find((t) => t.id === g.team2_id);
             const winner = teams.find((t) => t.id === g.winner_id);
+            const live = liveGames.find((lg) => lg.gameId === g.id);
+
             return (
               <div key={g.id} className="border-2 rounded-lg p-4">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                   <div>
-                    <span className="font-extrabold text-xs text-amber-700 uppercase tracking-wide">
-                      {g.round === 4 ? 'National Championship' : g.round === 3 ? `Semifinal ${g.game_number}` : g.round === 2 ? `Quarterfinal (Bowl) ${g.game_number}` : `First Round ${g.game_number}`}
-                    </span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-extrabold text-xs text-amber-700 uppercase tracking-wide">
+                        {g.round === 4 ? 'National Championship' : g.round === 3 ? `Semifinal ${g.game_number}` : g.round === 2 ? `Quarterfinal (Bowl) ${g.game_number}` : `First Round ${g.game_number}`}
+                      </span>
+                      {live && (
+                        <span className={`text-[10px] font-black px-2 py-0.5 rounded uppercase ${live.state === 'in' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'}`}>
+                          {live.statusText}: {live.score1} - {live.score2}
+                        </span>
+                      )}
+                    </div>
                     <div className="font-black text-sm sm:text-base text-gray-900 mt-0.5">
                       {t1?.name || 'TBD'} vs {t2?.name || 'TBD'}
                     </div>
