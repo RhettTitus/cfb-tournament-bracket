@@ -400,10 +400,10 @@ export default function Bracket({
               type="button"
               onClick={() => gameId && handleTeamSelection(gameId, team.id)}
               disabled={isClickDisabled}
-              className={`w-full h-full flex items-stretch overflow-hidden rounded shadow-sm transition-all select-none ${
+              className={`w-full h-full flex items-stretch overflow-hidden rounded border-2 transition-colors select-none ${
                 isSelected
-                  ? 'ring-2 ring-amber-400 shadow-md brightness-110'
-                  : 'border border-slate-700 hover:ring-2 hover:ring-amber-300'
+                  ? 'border-emerald-500'
+                  : 'border-slate-700 hover:border-amber-400'
               } ${isClickDisabled ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'}`}
             >
               {/* Gold Seed Badge */}
@@ -437,17 +437,17 @@ export default function Bracket({
               {/* Dark Team Name Bar */}
               <span
                 className={`flex-1 flex items-center justify-between px-2 text-[11.5px] font-black uppercase tracking-tight truncate ${
-                  isSelected ? 'bg-slate-950 text-amber-300' : 'bg-slate-900 text-white'
+                  isSelected ? 'bg-slate-950 text-emerald-300' : 'bg-slate-900 text-white'
                 }`}
               >
                 <span className="truncate">{team.name}</span>
                 {isSelected && (
-                  <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 ml-1 print:hidden" />
+                  <Check className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0 ml-1 print:hidden" />
                 )}
               </span>
             </button>
           ) : (
-            <div className="w-full h-full flex items-center px-3 rounded bg-slate-100 border border-slate-300 text-xs text-slate-400 font-semibold italic select-none">
+            <div className="w-full h-full flex items-center px-3 rounded bg-slate-100 border-2 border-slate-300 text-xs text-slate-400 font-semibold italic select-none">
               TBD
             </div>
           )}
