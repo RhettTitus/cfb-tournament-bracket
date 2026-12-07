@@ -40,6 +40,17 @@ const TEAM_ALIASES: Record<string, string[]> = {
   ucf: ['ucf', 'central florida'],
 };
 
+// Use dark/secondary backgrounds for gold-primary schools so gold logos don't blend in
+const TEAM_COLOR_OVERRIDES: Record<string, string> = {
+  'wake forest': '#000000',
+  colorado: '#000000',
+  purdue: '#000000',
+  vanderbilt: '#000000',
+  ucf: '#000000',
+  army: '#000000',
+  'georgia tech': '#003057',
+};
+
 let cachedEspnDirectory: Record<string, EspnTeamMeta> | null = null;
 
 async function fetchEspnTeamDirectory(): Promise<Record<string, EspnTeamMeta>> {
@@ -58,13 +69,16 @@ async function fetchEspnTeamDirectory(): Promise<Record<string, EspnTeamMeta>> {
       if (!t?.id) continue;
 
       const logos = t.logos || [];
-      const defaultLogo =
+      const rawDefault =
         logos.find((l: { rel?: string[]; href?: string }) => l.rel?.includes('default'))?.href ||
         logos[0]?.href ||
         `https://a.espncdn.com/i/teamlogos/ncaa/500/${t.id}.png`;
-      const darkLogo =
+      const rawDark =
         logos.find((l: { rel?: string[]; href?: string }) => l.rel?.includes('dark'))?.href ||
-        defaultLogo;
+        rawDefault;
+
+      const defaultLogo = String(rawDefault).replace(/^http:\/\//i, 'https://');
+      const darkLogo = String(rawDark).replace(/^http:\/\//i, 'https://');
       const color = t.color ? `#${String(t.color).replace('#', '')}` : '#1e293b';
 
       const meta: EspnTeamMeta = {
@@ -92,14 +106,23 @@ async function fetchEspnTeamDirectory(): Promise<Record<string, EspnTeamMeta>> {
 
 function getTeamMeta(teamName: string, dir: Record<string, EspnTeamMeta>): EspnTeamMeta | null {
   const norm = normalizeName(teamName);
-  if (dir[norm]) return dir[norm];
-  const aliases = TEAM_ALIASES[norm];
-  if (aliases) {
-    for (const alias of aliases) {
-      if (dir[alias]) return dir[alias];
+  const overrideColor = TEAM_COLOR_OVERRIDES[norm];
+
+  let base: EspnTeamMeta | null = dir[norm] || null;
+  if (!base) {
+    const aliases = TEAM_ALIASES[norm];
+    if (aliases) {
+      for (const alias of aliases) {
+        if (dir[alias]) {
+          base = dir[alias];
+          break;
+        }
+      }
     }
   }
-  return null;
+
+  if (!base) return null;
+  return overrideColor ? { ...base, color: overrideColor } : base;
 }
 
 export default function Bracket({
