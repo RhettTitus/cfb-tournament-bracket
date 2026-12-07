@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { DollarSign, Trophy, Radio } from 'lucide-react';
+import { DollarSign, Trophy, Radio, Lock } from 'lucide-react';
 import { supabase, syncLiveCfpGames, LiveGameInfo } from '../lib/supabase';
 
 const teamAbbreviations: Record<string, string> = {
@@ -196,28 +196,49 @@ export default function Leaderboard() {
   const [totalPot, setTotalPot] = useState(0);
   const [adminTiebreaker, setAdminTiebreaker] = useState<number | null>(null);
   const [isTournamentComplete, setIsTournamentComplete] = useState(false);
+  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [deadlineStr, setDeadlineStr] = useState<string | null>(null);
   const [liveGames, setLiveGames] = useState<LiveGameInfo[]>([]);
   const [loading, setLoading] = useState(true);
 
   const loadLeaderboard = useCallback(async (showSpinner: boolean = false) => {
     if (showSpinner) setLoading(true);
     try {
-      const [usersRes, picksRes, gamesRes, teamsRes, paymentsRes, settingsRes] = await Promise.all([
+      const [settingsRes, usersRes, paymentsRes] = await Promise.all([
+        supabase.from('tournament_settings').select('tiebreaker_score, deadline').limit(1).maybeSingle(),
         supabase.from('users').select('display_name, bracket_submitted, tiebreaker_score').eq('bracket_submitted', true),
-        supabase.from('picks').select('user_name, game_id, picked_team_id, points_earned'),
-        supabase.from('games').select('id, round, game_number, team1_id, team2_id, winner_id').order('round').order('game_number'),
-        supabase.from('teams').select('id, name'),
         supabase.from('payments').select('amount').eq('paid', true),
-        supabase.from('tournament_settings').select('tiebreaker_score').limit(1).maybeSingle(),
       ]);
 
       if (usersRes.error) throw usersRes.error;
-      if (picksRes.error) throw picksRes.error;
-      if (gamesRes.error) throw gamesRes.error;
-      if (teamsRes.error) throw teamsRes.error;
       if (paymentsRes.error) throw paymentsRes.error;
 
       const users = usersRes.data || [];
+      setTotalPlayers(users.length);
+      setTotalPot((paymentsRes.data || []).reduce((sum, payment) => sum + Number(payment.amount), 0));
+
+      const deadlineVal = settingsRes.data?.deadline || null;
+      setDeadlineStr(deadlineVal);
+
+      const unlocked = deadlineVal ? new Date(deadlineVal) <= new Date() : false;
+      setIsUnlocked(unlocked);
+
+      // Before lock-in deadline, DO NOT fetch or expose any picks
+      if (!unlocked) {
+        setPlayerScores([]);
+        return;
+      }
+
+      const [picksRes, gamesRes, teamsRes] = await Promise.all([
+        supabase.from('picks').select('user_name, game_id, picked_team_id, points_earned'),
+        supabase.from('games').select('id, round, game_number, team1_id, team2_id, winner_id').order('round').order('game_number'),
+        supabase.from('teams').select('id, name'),
+      ]);
+
+      if (picksRes.error) throw picksRes.error;
+      if (gamesRes.error) throw gamesRes.error;
+      if (teamsRes.error) throw teamsRes.error;
+
       const picks = (picksRes.data || []) as LeaderboardPick[];
       const games = (gamesRes.data || []) as LeaderboardGame[];
       const teams = (teamsRes.data || []) as LeaderboardTeam[];
@@ -257,8 +278,6 @@ export default function Leaderboard() {
 
       scores.sort((a, b) => b.totalPoints - a.totalPoints || a.userName.localeCompare(b.userName));
       setPlayerScores(scores);
-      setTotalPlayers(users.length);
-      setTotalPot((paymentsRes.data || []).reduce((sum, payment) => sum + Number(payment.amount), 0));
       setAdminTiebreaker(settingsRes.data?.tiebreaker_score ?? null);
     } catch (error) {
       console.error('Error loading leaderboard:', error);
@@ -281,6 +300,7 @@ export default function Leaderboard() {
     });
 
     const interval = setInterval(() => {
+      loadLeaderboard(false);
       runLiveSync();
     }, 60000);
 
@@ -289,6 +309,43 @@ export default function Leaderboard() {
 
   if (loading) {
     return <div className="flex justify-center items-center h-96 text-gray-300 font-semibold">Loading leaderboard...</div>;
+  }
+
+  // LOCKED VIEW BEFORE KICKOFF
+  if (!isUnlocked) {
+    return (
+      <div className="p-4 sm:p-6 max-w-4xl mx-auto">
+        <div className="mb-6 flex flex-wrap gap-4 justify-center">
+          <div className="bg-blue-50 border-2 border-blue-300 rounded-lg p-4 text-center min-w-40 shadow-sm">
+            <div className="text-xs text-blue-700 font-bold uppercase mb-1">Submitted Brackets</div>
+            <div className="text-3xl font-black text-blue-900">{totalPlayers}</div>
+          </div>
+
+          <div className="bg-green-50 border-2 border-green-300 rounded-lg p-4 text-center min-w-40 shadow-sm">
+            <DollarSign className="w-5 h-5 text-green-700 mx-auto mb-0.5" />
+            <div className="text-xs text-green-700 font-bold uppercase mb-1">Current Pot</div>
+            <div className="text-3xl font-black text-green-900">${totalPot.toFixed(2)}</div>
+          </div>
+        </div>
+
+        <div className="bg-[#0b1b3d] border-2 border-amber-400/70 rounded-2xl p-8 text-center text-white shadow-xl">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-amber-500/20 border border-amber-400/50 mb-4">
+            <Lock className="w-7 h-7 text-amber-400" />
+          </div>
+          <h2 className="text-2xl font-black uppercase tracking-tight mb-2">
+            Leaderboard Locked Until Kickoff
+          </h2>
+          <p className="text-sm text-blue-200 max-w-md mx-auto leading-relaxed">
+            To keep everyone’s picks private, no one can view anyone else’s bracket picks until the countdown timer reaches zero.
+          </p>
+          {deadlineStr && (
+            <p className="mt-4 text-xs font-bold text-amber-300 uppercase tracking-wider">
+              Unlocks automatically on {new Date(deadlineStr).toLocaleString()}
+            </p>
+          )}
+        </div>
+      </div>
+    );
   }
 
   const gamesCount = Math.min(playerScores[0]?.gameScores.length || pointValues.length, pointValues.length);
@@ -335,7 +392,6 @@ export default function Leaderboard() {
 
   return (
     <div className="p-2 sm:p-4 max-w-[1400px] mx-auto">
-      {/* Live Scoreboard Strip (shows automatically whenever ESPN has matching CFP games) */}
       {liveGames.length > 0 && (
         <div className="mb-5 bg-[#0b1b3d] border border-blue-900/80 rounded-xl p-3 shadow-lg">
           <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300 mb-2.5">
