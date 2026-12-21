@@ -5,7 +5,7 @@ import { Scale, RefreshCw, Printer } from 'lucide-react';
 interface OverlapBracketProps {
   entry1: string;
   entry2: string;
-  bannerYear: string;
+  bannerYear?: string;
 }
 
 interface EspnTeamMeta {
@@ -335,7 +335,43 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
   };
 
   return (
-    <div id="overlap-bracket" className="bg-[#0b1b3d] rounded-2xl shadow-2xl p-4 sm:p-7 border-2 border-amber-400 text-slate-100 mt-10 print:bg-white print:text-black print:border-none print:shadow-none print:p-0 print:m-0 print:block print:w-full">
+    <div
+      id="overlap-bracket"
+      className="bg-[#0b1b3d] rounded-2xl shadow-2xl p-4 sm:p-7 border-2 border-amber-400 text-slate-100 mt-10 print:bg-white print:text-black print:border-none print:shadow-none print:p-0 print:m-0 print:block print:w-full print:break-inside-avoid print:break-before-page"
+    >
+      <style type="text/css" media="print">
+        {`
+          @page { size: landscape; margin: 0.25in; }
+          html, body {
+            background: white !important;
+            color: black !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            height: auto !important;
+            min-height: 0 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          header, nav, footer { display: none !important; }
+          #overlap-bracket {
+            page-break-before: always !important;
+            break-before: page !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+          .overlap-print-svg {
+            width: 100% !important;
+            height: auto !important;
+            max-height: 7.0in !important;
+            display: block !important;
+            margin: 0 auto !important;
+          }
+        `}
+      </style>
+
+      {/* Screen Header (hidden on print) */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 mb-6 border-b border-blue-900/80 print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-400 flex-shrink-0">
@@ -372,6 +408,11 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
         </div>
       </div>
 
+      {/* Compact Print-Only Title */}
+      <div className="hidden print:block text-center text-base font-black uppercase tracking-wide text-slate-900 mb-1">
+        CFP Bracket Comparison — {entry1} vs. {entry2}
+      </div>
+
       {/* Helpful Mobile Swipe Banner */}
       <div className="sm:hidden text-center text-[11px] font-bold text-amber-300 bg-amber-950/60 border border-amber-500/30 rounded-lg py-1 px-2 mb-2 print:hidden">
         👈 Swipe horizontally to view full comparison 👉
@@ -379,7 +420,7 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
 
       <div className="w-full bg-slate-50 rounded-xl p-3 sm:p-5 overflow-x-auto touch-pan-x shadow-inner border border-gray-300 text-slate-900 print:bg-white print:border-none print:shadow-none print:p-0 print:m-0 print:overflow-visible">
         <div className="w-[1060px] min-w-[1060px] print:w-full print:min-w-0">
-          <svg className="w-full h-auto block" viewBox="0 0 1160 930" preserveAspectRatio="xMidYMid meet">
+          <svg className="overlap-print-svg w-full h-auto block" viewBox="0 0 1160 930" preserveAspectRatio="xMidYMid meet">
             {['FIRST ROUND', 'QUARTERFINALS', 'SEMIFINALS', 'CHAMPIONSHIP'].map((title, idx) => (
               <g key={idx}>
                 <rect x={colX[idx]} y={16} width={slotW} height={32} rx={16} fill="#ffffff" stroke="#f59e0b" strokeWidth="2" />
@@ -432,7 +473,7 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
               <OverlapSlot x={colX[2]} y={750} team1={w1_r2g4} team2={w2_r2g4} />
               {renderConnector(colX[2], 550, 750, colX[3])}
 
-              {/* Championship Matchup Comparison — cleanly connected without giant gaps */}
+              {/* Championship Matchup Comparison */}
               <OverlapSlot x={colX[3]} y={210} team1={w1_r3g1} team2={w2_r3g1} />
               <OverlapSlot x={colX[3]} y={650} team1={w1_r3g2} team2={w2_r3g2} />
               {renderConnector(colX[3], 210, 650, champX)}
@@ -441,7 +482,7 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
               <text x={colX[3] + slotW / 2} y={425} textAnchor="middle" fill="#0f172a" fontSize="13" fontWeight="900" letterSpacing="1">CFP NATIONAL</text>
               <text x={colX[3] + slotW / 2} y={445} textAnchor="middle" fill="#d97706" fontSize="16" fontWeight="900" letterSpacing="1">CHAMPIONSHIP</text>
 
-              {/* National Champion Comparison — shortened & neatly placed */}
+              {/* National Champion Comparison */}
               <text x={champX + slotW / 2} y={395} textAnchor="middle" fill="#d97706" fontSize="13" fontWeight="900" letterSpacing="0.8">🏆 CHAMPION PICK</text>
               <OverlapSlot x={champX} y={430} team1={champ1} team2={champ2} />
             </g>
