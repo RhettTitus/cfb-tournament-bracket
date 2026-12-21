@@ -594,7 +594,7 @@ export default function Bracket({
         👈 Swipe horizontally to view full bracket 👉
       </div>
 
-      {/* SVG Bracket Tree with smooth mobile scroll */}
+      {/* SVG Bracket Tree with unshakeable 1060px mobile viewport minimum width */}
       <div className="w-full bg-slate-50 rounded-xl p-3 sm:p-5 overflow-x-auto touch-pan-x shadow-inner border border-gray-300 text-slate-900 mb-6 print:bg-white print:border-none print:shadow-none print:p-0 print:m-0 print:overflow-visible">
         <div className="w-[1060px] min-w-[1060px] print:w-full print:min-w-0">
           <svg className="cfp-print-svg w-full h-auto block" viewBox="0 0 1160 930" preserveAspectRatio="xMidYMid meet">
