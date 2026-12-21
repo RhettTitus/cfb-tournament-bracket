@@ -542,8 +542,8 @@ export default function Leaderboard() {
                         : 'bg-orange-100'
                     }`}
                   >
-                    <div className="text-slate-900 font-black text-xs">G{index + 1}</div>
-                    <div className="text-[10px] text-slate-700 font-bold uppercase">{roundNames[index]}</div>
+                    <div className="text-slate-900 font-black text-xs">Game{index + 1}</div>
+                    <div className="text-[9px] text-slate-700 font-bold uppercase">{roundNames[index]}</div>
                     <div className="text-[10px] text-amber-900 font-bold">{pointValues[index]} pts</div>
                   </th>
                 ))}
