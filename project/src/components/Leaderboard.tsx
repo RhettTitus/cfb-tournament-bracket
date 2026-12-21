@@ -188,6 +188,7 @@ interface PlayerScore {
   gameScores: string[];
   gamePoints: number[];
   gameHasWinner: boolean[];
+  gameIsBusted: boolean[];
 }
 
 export default function Leaderboard() {
@@ -223,7 +224,6 @@ export default function Leaderboard() {
       const unlocked = deadlineVal ? new Date(deadlineVal) <= new Date() : false;
       setIsUnlocked(unlocked);
 
-      // Before lock-in deadline, DO NOT fetch or expose any picks
       if (!unlocked) {
         setPlayerScores([]);
         return;
@@ -250,21 +250,44 @@ export default function Leaderboard() {
 
       const resolvedWinnerIds = games.map((game) => game.winner_id);
 
+      // Track every team eliminated from any completed game
+      const eliminatedTeamIds = new Set<string>();
+      games.forEach((g) => {
+        if (g.winner_id) {
+          if (g.team1_id && g.team1_id !== g.winner_id) eliminatedTeamIds.add(g.team1_id);
+          if (g.team2_id && g.team2_id !== g.winner_id) eliminatedTeamIds.add(g.team2_id);
+        }
+      });
+
       const scores: PlayerScore[] = users.map((user) => {
         const userPicks = picks.filter((pick) => pick.user_name === user.display_name);
+
         const gameScores = games.map((game) => {
           const pick = userPicks.find((candidate) => candidate.game_id === game.id);
           if (!pick) return '-';
           const team = teamById.get(pick.picked_team_id);
           return team ? getTeamAbbrev(team.name) : '-';
         });
+
         const gamePoints = games.map((game, index) => {
           const pick = userPicks.find((candidate) => candidate.game_id === game.id);
           const actualWinner = resolvedWinnerIds[index];
           if (!pick || !actualWinner) return 0;
           return pick.picked_team_id === actualWinner ? pointValues[index] : 0;
         });
+
         const gameHasWinner = resolvedWinnerIds.map((winnerId) => !!winnerId);
+
+        // Turn future game cells RED if the user's picked team was already knocked out in an earlier round
+        const gameIsBusted = games.map((game, index) => {
+          const actualWinner = resolvedWinnerIds[index];
+          if (actualWinner) return false; // Already finished, handled by gameHasWinner
+          const pick = userPicks.find((candidate) => candidate.game_id === game.id);
+          if (pick && eliminatedTeamIds.has(pick.picked_team_id)) {
+            return true; // Picked team is already eliminated!
+          }
+          return false;
+        });
 
         return {
           userName: user.display_name,
@@ -273,6 +296,7 @@ export default function Leaderboard() {
           gameScores,
           gamePoints,
           gameHasWinner,
+          gameIsBusted,
         };
       });
 
@@ -311,7 +335,6 @@ export default function Leaderboard() {
     return <div className="flex justify-center items-center h-96 text-gray-300 font-semibold">Loading leaderboard...</div>;
   }
 
-  // LOCKED VIEW BEFORE KICKOFF
   if (!isUnlocked) {
     return (
       <div className="p-4 sm:p-6 max-w-4xl mx-auto">
@@ -430,13 +453,13 @@ export default function Leaderboard() {
 
       <div className="mb-4 flex flex-wrap gap-3 justify-center">
         <div className="bg-blue-50 border-2 border-blue-300 rounded-lg p-3 text-center min-w-36 shadow-sm">
-          <div className="text-xs text-blue-700 font-medium mb-0.5">Total Players</div>
+          <div className="text-xs text-blue-700 font-bold uppercase mb-1">Total Players</div>
           <div className="text-2xl font-bold text-blue-900">{totalPlayers}</div>
         </div>
 
         <div className="bg-green-50 border-2 border-green-300 rounded-lg p-3 text-center min-w-36 shadow-sm">
           <DollarSign className="w-5 h-5 text-green-700 mx-auto mb-0.5" />
-          <div className="text-xs text-green-700 font-medium mb-0.5">Total Pot</div>
+          <div className="text-xs text-green-700 font-bold uppercase mb-1">Total Pot</div>
           <div className="text-2xl font-bold text-green-900">${totalPot.toFixed(2)}</div>
         </div>
 
@@ -541,9 +564,13 @@ export default function Leaderboard() {
                     {player.gameScores.slice(0, gamesCount).map((team, index) => {
                       const hasWinner = player.gameHasWinner[index];
                       const earnedPoints = player.gamePoints[index];
+                      const isBusted = player.gameIsBusted[index];
+
                       let cellClass = 'text-gray-900';
                       if (hasWinner) {
                         cellClass = earnedPoints > 0 ? 'bg-green-400 text-gray-900 font-bold' : 'bg-red-400 text-gray-900';
+                      } else if (isBusted) {
+                        cellClass = 'bg-red-400 text-gray-900 font-bold';
                       } else if (team === '-') {
                         cellClass = 'text-gray-400';
                       }
