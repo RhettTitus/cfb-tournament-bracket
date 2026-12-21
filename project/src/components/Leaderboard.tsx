@@ -544,7 +544,7 @@ export default function Leaderboard() {
                   >
                     <div className="text-slate-900 font-black text-xs">G{index + 1}</div>
                     <div className="text-[10px] text-slate-700 font-bold uppercase">{roundNames[index]}</div>
-                    <div className="text-[10px] text-amber-800 font-extrabold">({pointValues[index]} pts)</div>
+                    <div className="text-[10px] text-amber-900 font-extrabold">{pointValues[index]} pts</div>
                   </th>
                 ))}
                 <th className="px-2 py-1.5 border border-gray-300 text-center font-bold whitespace-nowrap">
