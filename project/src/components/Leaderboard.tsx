@@ -543,8 +543,8 @@ export default function Leaderboard() {
                     }`}
                   >
                     <div className="text-slate-900 font-black text-xs">Game {index + 1}</div>
-                    <div className="text-[8px] text-slate-700 font-bold uppercase">{roundNames[index]}</div>
-                    <div className="text-[10px] text-amber-900 font-bold">{pointValues[index]} pts</div>
+                    <div className="text-[10px] text-slate-700 font-bold uppercase">{roundNames[index]}</div>
+                    <div className="text-[10px] text-amber-900 font-extrabold">{pointValues[index]} pts</div>
                   </th>
                 ))}
                 <th className="px-2 py-1.5 border border-gray-300 text-center font-bold whitespace-nowrap">
@@ -621,24 +621,6 @@ export default function Leaderboard() {
                 );
               })}
             </tbody>
-            <tfoot>
-              <tr className="bg-gray-50">
-                <th className="border border-gray-300"></th>
-                <th className="border border-gray-300"></th>
-                <th className="border border-gray-300">
-                  <div className="flex items-center justify-between px-2 py-1 border-l-4 border-l-amber-500 bg-amber-50/50">
-                    <span className="font-extrabold text-slate-900 text-xs">Scroll for more games</span>
-                    <span className="inline-flex items-center text-slate-950 font-black text-lg animate-pulse pr-1">
-                      ➔
-                    </span>
-                  </div>
-                </th>
-                {Array.from({ length: gamesCount }, (_, index) => (
-                  <th key={index} className="border border-gray-300"></th>
-                ))}
-                <th className="border border-gray-300"></th>
-              </tr>
-            </tfoot>
           </table>
         </div>
       </div>
