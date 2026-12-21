@@ -256,7 +256,16 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
           style={{ backgroundColor: meta?.color || '#334155' }}
         >
           {meta ? (
-            <img src={meta.darkLogo} alt={team.name} className="w-full h-full object-contain" />
+            <img
+              src={meta.darkLogo}
+              alt={team.name}
+              onError={(e) => {
+                if (e.currentTarget.src !== meta.defaultLogo) {
+                  e.currentTarget.src = meta.defaultLogo;
+                }
+              }}
+              className="w-full h-full object-contain"
+            />
           ) : (
             <span className="text-[10px] font-black text-white">{team.name.slice(0, 2).toUpperCase()}</span>
           )}
@@ -273,12 +282,36 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
     );
   };
 
-  const OverlapSlot = ({ x, y, team1, team2, fixedTeam }: { x: number; y: number; team1?: Team | null; team2?: Team | null; fixedTeam?: Team | null }) => {
+  const OverlapSlot = ({
+    x,
+    y,
+    team1,
+    team2,
+    fixedTeam,
+    label,
+  }: {
+    x: number;
+    y: number;
+    team1?: Team | null;
+    team2?: Team | null;
+    fixedTeam?: Team | null;
+    label?: string;
+  }) => {
     if (fixedTeam) {
       return (
-        <foreignObject x={x} y={y - slotH / 2} width={slotW} height={slotH}>
-          <SingleCard team={fixedTeam} />
-        </foreignObject>
+        <>
+          {label && (
+            <div
+              style={{ left: `${x}px`, top: `${y - slotH / 2 - 15}px` }}
+              className="absolute text-[9px] font-extrabold text-slate-500 tracking-wider uppercase leading-none select-none pointer-events-none"
+            >
+              {label}
+            </div>
+          )}
+          <div style={{ left: `${x}px`, top: `${y - slotH / 2}px`, width: `${slotW}px`, height: `${slotH}px` }} className="absolute">
+            <SingleCard team={fixedTeam} />
+          </div>
+        </>
       );
     }
 
@@ -288,38 +321,37 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
 
     if (isAgree && t1) {
       return (
-        <foreignObject x={x} y={y - slotH / 2} width={slotW} height={slotH}>
+        <div style={{ left: `${x}px`, top: `${y - slotH / 2}px`, width: `${slotW}px`, height: `${slotH}px` }} className="absolute">
           <SingleCard team={t1} badgeText="✓ #1 & #2" badgeColor="bg-emerald-600 text-white" />
-        </foreignObject>
+        </div>
       );
     }
 
     if (t1 || t2) {
       return (
-        <foreignObject x={x} y={y - 28} width={slotW} height={58}>
-          <div className="w-full h-full flex flex-col justify-between">
-            <div className="h-[27px]">
-              {t1 ? <SingleCard team={t1} badgeText="#1" badgeColor="bg-blue-600 text-white" /> : <div className="h-full rounded bg-slate-200" />}
-            </div>
-            <div className="h-[27px]">
-              {t2 ? <SingleCard team={t2} badgeText="#2" badgeColor="bg-amber-600 text-white" /> : <div className="h-full rounded bg-slate-200" />}
-            </div>
+        <div style={{ left: `${x}px`, top: `${y - 29}px`, width: `${slotW}px`, height: '58px' }} className="absolute flex flex-col justify-between">
+          <div className="h-[27px]">
+            {t1 ? <SingleCard team={t1} badgeText="#1" badgeColor="bg-blue-600 text-white" /> : <div className="h-full rounded bg-slate-200" />}
           </div>
-        </foreignObject>
+          <div className="h-[27px]">
+            {t2 ? <SingleCard team={t2} badgeText="#2" badgeColor="bg-amber-600 text-white" /> : <div className="h-full rounded bg-slate-200" />}
+          </div>
+        </div>
       );
     }
 
     return (
-      <foreignObject x={x} y={y - slotH / 2} width={slotW} height={slotH}>
+      <div style={{ left: `${x}px`, top: `${y - slotH / 2}px`, width: `${slotW}px`, height: `${slotH}px` }} className="absolute">
         <div className="w-full h-full flex items-center px-3 rounded bg-slate-100 border border-slate-300 text-xs text-slate-400 italic">
           TBD
         </div>
-      </foreignObject>
+      </div>
     );
   };
 
-  const renderConnector = (x1: number, y1: number, y2: number, nextX: number) => {
+  const renderConnector = (x1: number, y1: number, y2: number) => {
     const startX = x1 + slotW;
+    const nextX = x1 + slotW + 40;
     const connectorX = startX + 20;
     const midY = (y1 + y2) / 2;
     const r = 10;
@@ -328,7 +360,7 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
         d={`M ${startX} ${y1} H ${connectorX - r} Q ${connectorX} ${y1} ${connectorX} ${y1 + r} V ${midY - r} Q ${connectorX} ${midY} ${connectorX + r} ${midY} H ${nextX} M ${startX} ${y2} H ${connectorX - r} Q ${connectorX} ${y2} ${connectorX} ${y2 - r} V ${midY + r} Q ${connectorX} ${midY} ${connectorX + r} ${midY} H ${nextX}`}
         fill="none"
         stroke="#334155"
-        strokeWidth="2"
+        strokeWidth="2.5"
         strokeLinecap="round"
       />
     );
@@ -361,17 +393,14 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
             margin: 0 !important;
             padding: 0 !important;
           }
-          .overlap-print-svg {
-            width: 100% !important;
-            height: auto !important;
-            max-height: 7.0in !important;
-            display: block !important;
+          .overlap-print-canvas {
+            zoom: 0.74 !important;
             margin: 0 auto !important;
           }
         `}
       </style>
 
-      {/* Screen Header (hidden on print) */}
+      {/* Screen Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 mb-6 border-b border-blue-900/80 print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-400 flex-shrink-0">
@@ -418,75 +447,99 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
         👈 Swipe horizontally to view full comparison 👉
       </div>
 
-      <div className="w-full bg-slate-50 rounded-xl p-3 sm:p-5 overflow-x-auto touch-pan-x shadow-inner border border-gray-300 text-slate-900 print:bg-white print:border-none print:shadow-none print:p-0 print:m-0 print:overflow-visible">
-        <div className="w-[1060px] min-w-[1060px] print:w-full print:min-w-0">
-          <svg className="overlap-print-svg w-full h-auto block" viewBox="0 0 1160 930" preserveAspectRatio="xMidYMid meet">
+      {/* 1:1 Pixel-Matched HTML + SVG Overlay Bracket */}
+      <div className="w-full bg-slate-50 rounded-xl p-2 sm:p-4 shadow-inner border border-gray-300 text-slate-900 print:bg-white print:border-none print:shadow-none print:p-0 print:m-0">
+        <div className="w-full overflow-x-auto touch-pan-x pb-2 print:overflow-visible">
+          <div className="overlap-print-canvas relative w-[1160px] h-[930px] mx-auto select-none">
+
+            <svg
+              width={1160}
+              height={930}
+              viewBox="0 0 1160 930"
+              className="absolute inset-0 pointer-events-none"
+            >
+              {renderConnector(colX[0], 170, 250)}
+              {renderConnector(colX[1], 130, 210)}
+              {renderConnector(colX[0], 370, 450)}
+              {renderConnector(colX[1], 330, 410)}
+              {renderConnector(colX[2], 170, 370)}
+
+              {renderConnector(colX[0], 610, 690)}
+              {renderConnector(colX[1], 570, 650)}
+              {renderConnector(colX[0], 810, 890)}
+              {renderConnector(colX[1], 770, 850)}
+              {renderConnector(colX[2], 610, 810)}
+
+              {renderConnector(colX[3], 270, 710)}
+            </svg>
+
             {['FIRST ROUND', 'QUARTERFINALS', 'SEMIFINALS', 'CHAMPIONSHIP'].map((title, idx) => (
-              <g key={idx}>
-                <rect x={colX[idx]} y={16} width={slotW} height={32} rx={16} fill="#ffffff" stroke="#f59e0b" strokeWidth="2" />
-                <text x={colX[idx] + slotW / 2} y={33} textAnchor="middle" fill="#0f172a" fontSize="11" fontWeight="900" letterSpacing="0.3" alignmentBaseline="middle">{title}</text>
-              </g>
+              <div
+                key={idx}
+                style={{ left: `${colX[idx]}px`, top: '16px', width: `${slotW}px`, height: '32px' }}
+                className="absolute flex items-center justify-center rounded-full bg-white border-2 border-amber-500 text-slate-900 font-black text-[11px] tracking-wide shadow-xs"
+              >
+                {title}
+              </div>
             ))}
 
-            <g transform="translate(0, 60)">
-              {/* Top Half */}
-              <OverlapSlot x={colX[0]} y={110} fixedTeam={s8} />
-              <OverlapSlot x={colX[0]} y={190} fixedTeam={s9} />
-              {renderConnector(colX[0], 110, 190, colX[1])}
+            {/* Top Half */}
+            <OverlapSlot x={colX[0]} y={170} fixedTeam={s8} />
+            <OverlapSlot x={colX[0]} y={250} fixedTeam={s9} />
 
-              <OverlapSlot x={colX[1]} y={70} fixedTeam={s1} />
-              <OverlapSlot x={colX[1]} y={150} team1={w1_r1g1} team2={w2_r1g1} />
-              {renderConnector(colX[1], 70, 150, colX[2])}
+            <OverlapSlot x={colX[1]} y={130} fixedTeam={s1} label="BYE" />
+            <OverlapSlot x={colX[1]} y={210} team1={w1_r1g1} team2={w2_r1g1} />
 
-              <OverlapSlot x={colX[0]} y={310} fixedTeam={s5} />
-              <OverlapSlot x={colX[0]} y={390} fixedTeam={s12} />
-              {renderConnector(colX[0], 310, 390, colX[1])}
+            <OverlapSlot x={colX[0]} y={370} fixedTeam={s5} />
+            <OverlapSlot x={colX[0]} y={450} fixedTeam={s12} />
 
-              <OverlapSlot x={colX[1]} y={270} fixedTeam={s4} />
-              <OverlapSlot x={colX[1]} y={350} team1={w1_r1g2} team2={w2_r1g2} />
-              {renderConnector(colX[1], 270, 350, colX[2])}
+            <OverlapSlot x={colX[1]} y={330} fixedTeam={s4} label="BYE" />
+            <OverlapSlot x={colX[1]} y={410} team1={w1_r1g2} team2={w2_r1g2} />
 
-              {/* Semifinal 1 */}
-              <OverlapSlot x={colX[2]} y={110} team1={w1_r2g1} team2={w2_r2g1} />
-              <OverlapSlot x={colX[2]} y={310} team1={w1_r2g2} team2={w2_r2g2} />
-              {renderConnector(colX[2], 110, 310, colX[3])}
+            {/* Semifinal 1 */}
+            <OverlapSlot x={colX[2]} y={170} team1={w1_r2g1} team2={w2_r2g1} />
+            <OverlapSlot x={colX[2]} y={370} team1={w1_r2g2} team2={w2_r2g2} />
 
-              {/* Bottom Half */}
-              <OverlapSlot x={colX[0]} y={550} fixedTeam={s6} />
-              <OverlapSlot x={colX[0]} y={630} fixedTeam={s11} />
-              {renderConnector(colX[0], 550, 630, colX[1])}
+            {/* Bottom Half */}
+            <OverlapSlot x={colX[0]} y={610} fixedTeam={s6} />
+            <OverlapSlot x={colX[0]} y={690} fixedTeam={s11} />
 
-              <OverlapSlot x={colX[1]} y={510} fixedTeam={s3} />
-              <OverlapSlot x={colX[1]} y={590} team1={w1_r1g3} team2={w2_r1g3} />
-              {renderConnector(colX[1], 510, 590, colX[2])}
+            <OverlapSlot x={colX[1]} y={570} fixedTeam={s3} label="BYE" />
+            <OverlapSlot x={colX[1]} y={650} team1={w1_r1g3} team2={w2_r1g3} />
 
-              <OverlapSlot x={colX[0]} y={750} fixedTeam={s7} />
-              <OverlapSlot x={colX[0]} y={830} fixedTeam={s10} />
-              {renderConnector(colX[0], 750, 830, colX[1])}
+            <OverlapSlot x={colX[0]} y={810} fixedTeam={s7} />
+            <OverlapSlot x={colX[0]} y={890} fixedTeam={s10} />
 
-              <OverlapSlot x={colX[1]} y={710} fixedTeam={s2} />
-              <OverlapSlot x={colX[1]} y={790} team1={w1_r1g4} team2={w2_r1g4} />
-              {renderConnector(colX[1], 710, 790, colX[2])}
+            <OverlapSlot x={colX[1]} y={770} fixedTeam={s2} label="BYE" />
+            <OverlapSlot x={colX[1]} y={850} team1={w1_r1g4} team2={w2_r1g4} />
 
-              {/* Semifinal 2 */}
-              <OverlapSlot x={colX[2]} y={550} team1={w1_r2g3} team2={w2_r2g3} />
-              <OverlapSlot x={colX[2]} y={750} team1={w1_r2g4} team2={w2_r2g4} />
-              {renderConnector(colX[2], 550, 750, colX[3])}
+            {/* Semifinal 2 */}
+            <OverlapSlot x={colX[2]} y={610} team1={w1_r2g3} team2={w2_r2g3} />
+            <OverlapSlot x={colX[2]} y={810} team1={w1_r2g4} team2={w2_r2g4} />
 
-              {/* Championship Matchup Comparison */}
-              <OverlapSlot x={colX[3]} y={210} team1={w1_r3g1} team2={w2_r3g1} />
-              <OverlapSlot x={colX[3]} y={650} team1={w1_r3g2} team2={w2_r3g2} />
-              {renderConnector(colX[3], 210, 650, champX)}
+            {/* Championship Matchup Comparison */}
+            <OverlapSlot x={colX[3]} y={270} team1={w1_r3g1} team2={w2_r3g1} />
+            <OverlapSlot x={colX[3]} y={710} team1={w1_r3g2} team2={w2_r3g2} />
 
-              {/* Center Branding */}
-              <text x={colX[3] + slotW / 2} y={425} textAnchor="middle" fill="#0f172a" fontSize="13" fontWeight="900" letterSpacing="1">CFP NATIONAL</text>
-              <text x={colX[3] + slotW / 2} y={445} textAnchor="middle" fill="#d97706" fontSize="16" fontWeight="900" letterSpacing="1">CHAMPIONSHIP</text>
+            {/* Center Branding */}
+            <div
+              style={{ left: `${colX[3]}px`, top: '470px', width: `${slotW}px` }}
+              className="absolute text-center pointer-events-none"
+            >
+              <div className="text-[13px] font-black text-slate-900 tracking-wider leading-tight">CFP NATIONAL</div>
+              <div className="text-[16px] font-black text-amber-600 tracking-wider leading-tight">CHAMPIONSHIP</div>
+            </div>
 
-              {/* National Champion Comparison */}
-              <text x={champX + slotW / 2} y={395} textAnchor="middle" fill="#d97706" fontSize="13" fontWeight="900" letterSpacing="0.8">🏆 CHAMPION PICK</text>
-              <OverlapSlot x={champX} y={430} team1={champ1} team2={champ2} />
-            </g>
-          </svg>
+            {/* National Champion Comparison */}
+            <div
+              style={{ left: `${champX}px`, top: '446px', width: `${slotW}px` }}
+              className="absolute text-center text-[13px] font-black text-amber-600 tracking-wider pointer-events-none"
+            >
+              🏆 CHAMPION PICK
+            </div>
+            <OverlapSlot x={champX} y={490} team1={champ1} team2={champ2} />
+
+          </div>
         </div>
       </div>
     </div>
