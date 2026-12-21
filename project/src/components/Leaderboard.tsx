@@ -251,6 +251,7 @@ export default function Leaderboard() {
 
       const resolvedWinnerIds = games.map((game) => game.winner_id);
 
+      // Track all teams eliminated from any completed game
       const eliminatedTeamIds = new Set<string>();
       games.forEach((g) => {
         if (g.winner_id) {
@@ -278,6 +279,7 @@ export default function Leaderboard() {
 
         const gameHasWinner = resolvedWinnerIds.map((winnerId) => !!winnerId);
 
+        // Turn future game cells RED if the user's picked team was already knocked out in an earlier round
         const gameIsBusted = games.map((game, index) => {
           const actualWinner = resolvedWinnerIds[index];
           if (actualWinner) return false;
@@ -290,9 +292,10 @@ export default function Leaderboard() {
 
         const totalPoints = gamePoints.reduce((sum, points) => sum + points, 0);
 
+        // Calculate Maximum Remaining Possible Points (earned points + unplayed unbusted games)
         const remainingPossible = games.reduce((sum, game, index) => {
           const actualWinner = resolvedWinnerIds[index];
-          if (actualWinner) return sum;
+          if (actualWinner) return sum; // Game is finished; points already accounted for in totalPoints
           const isBusted = gameIsBusted[index];
           const pick = userPicks.find((candidate) => candidate.game_id === game.id);
           if (pick && !isBusted) {
@@ -520,15 +523,19 @@ export default function Leaderboard() {
           <table className="w-full border-collapse text-xs sm:text-sm">
             <thead>
               <tr className="bg-yellow-100 text-gray-900">
-                <th className="px-1.5 py-1.5 border border-gray-300 text-center font-black text-[10px] leading-tight whitespace-normal max-w-[58px] bg-amber-100 text-slate-900">
+                {/* Column 1: Total Possible Points (Tight 3-line text wrap) */}
+                <th className="px-1 py-1.5 border border-gray-300 text-center font-black text-[10px] leading-tight whitespace-normal max-w-[58px] bg-amber-100 text-slate-900">
                   Total<br />Possible<br />Points
                 </th>
+                {/* Column 2: Total Points */}
                 <th className="px-2 py-1.5 border border-gray-300 text-center font-bold whitespace-nowrap">
                   Total<br />Pts
                 </th>
+                {/* Column 3: Name */}
                 <th className="px-2.5 py-1.5 border border-gray-300 text-left font-bold whitespace-nowrap min-w-[120px]">
                   Name
                 </th>
+                {/* Game Columns */}
                 {Array.from({ length: gamesCount }, (_, index) => (
                   <th
                     key={index}
@@ -545,6 +552,7 @@ export default function Leaderboard() {
                     G{index + 1}
                   </th>
                 ))}
+                {/* Tiebreaker Column */}
                 <th className="px-2 py-1.5 border border-gray-300 text-center font-bold whitespace-nowrap">
                   TB
                 </th>
@@ -560,10 +568,12 @@ export default function Leaderboard() {
 
                 return (
                   <tr key={player.userName} className="bg-white hover:bg-gray-50 transition-colors">
+                    {/* Column 1: Total Possible Points */}
                     <td className="px-1.5 py-1 border border-gray-300 text-center font-black text-slate-700 bg-slate-50/80 whitespace-nowrap">
                       {player.maxPossiblePoints}
                     </td>
 
+                    {/* Column 2: Total Points */}
                     <td
                       className={`px-2 py-1.5 border border-gray-300 text-center font-bold ${
                         isWinnerOrLeader ? 'bg-green-400 text-gray-900' : 'text-gray-900'
@@ -572,13 +582,13 @@ export default function Leaderboard() {
                       {player.totalPoints}
                     </td>
 
+                    {/* Column 3: Name */}
                     <td
                       className={`px-2.5 py-1.5 border border-gray-300 whitespace-nowrap truncate max-w-[150px] ${
                         isWinnerOrLeader ? 'bg-green-400 text-gray-900 font-bold' : 'text-gray-900 font-semibold'
                       }`}
                     >
-                      <div>{player.userName}</div>
-                      <div className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">Points Per Game</div>
+                      {player.userName}
                       {isTournamentComplete && winningNames.includes(player.userName) && (
                         <span className="ml-1 text-[10px] font-bold text-amber-800 bg-amber-200 px-1 py-0.2 rounded border border-amber-300">
                           Win
@@ -586,6 +596,7 @@ export default function Leaderboard() {
                       )}
                     </td>
 
+                    {/* Game Pick Cells */}
                     {player.gameScores.slice(0, gamesCount).map((team, index) => {
                       const hasWinner = player.gameHasWinner[index];
                       const earnedPoints = player.gamePoints[index];
@@ -609,6 +620,7 @@ export default function Leaderboard() {
                       );
                     })}
 
+                    {/* Tiebreaker Cell */}
                     <td
                       className={`px-2 py-1.5 border border-gray-300 text-center font-bold ${
                         isTiebreakerWinner ? 'bg-green-400 text-gray-900' : 'text-gray-900'
@@ -622,12 +634,13 @@ export default function Leaderboard() {
             </tbody>
             <tfoot>
               <tr className="bg-yellow-100">
+                {/* Footer Label spanning all 3 left columns: Points Per Game */}
                 <td className="px-2.5 py-1.5 border border-gray-300 font-bold text-gray-900 text-xs" colSpan={3}>
-                  Points Per Round:
+                  Points Per Game
                 </td>
                 {pointValues.slice(0, gamesCount).map((points, index) => (
-                  <td key={index} className="px-1.5 py-1.5 border border-gray-300 text-center font-black text-xs text-amber-900">
-                    {points} pt{points > 1 ? 's' : ''}
+                  <td key={index} className="px-1.5 py-1.5 border border-gray-300 text-center font-bold text-xs">
+                    {points}
                   </td>
                 ))}
                 <td className="border border-gray-300"></td>
