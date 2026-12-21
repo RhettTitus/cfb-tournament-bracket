@@ -532,7 +532,7 @@ export default function Leaderboard() {
                 {Array.from({ length: gamesCount }, (_, index) => (
                   <th
                     key={index}
-                    className={`px-1.5 py-1.5 border border-gray-300 text-center font-bold text-xs whitespace-nowrap min-w-[46px] ${
+                    className={`px-1.5 py-2 border border-gray-300 text-center font-bold text-xs whitespace-nowrap min-w-[46px] ${
                       index < 4
                         ? 'bg-blue-100'
                         : index < 8
@@ -542,7 +542,9 @@ export default function Leaderboard() {
                         : 'bg-orange-100'
                     }`}
                   >
-                    G{index + 1}
+                    <div className="text-slate-900 font-black text-xs">G{index + 1}</div>
+                    <div className="text-[10px] text-slate-700 font-bold uppercase">{roundNames[index]}</div>
+                    <div className="text-[10px] text-amber-800 font-extrabold">({pointValues[index]} pts)</div>
                   </th>
                 ))}
                 <th className="px-2 py-1.5 border border-gray-300 text-center font-bold whitespace-nowrap">
@@ -620,32 +622,19 @@ export default function Leaderboard() {
               })}
             </tbody>
             <tfoot>
-              <tr className="bg-yellow-100">
-                <td className="border border-gray-300"></td>
-                <td className="border border-gray-300"></td>
-                <td className="px-2.5 py-1.5 border border-gray-300 font-bold text-gray-900 text-xs whitespace-nowrap border-l-4 border-l-amber-500 bg-amber-50/50">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-extrabold text-slate-900">Points Per Game</span>
-                    <span className="inline-flex items-center text-slate-950 font-black text-lg animate-pulse pr-1" title="Scroll right for more games">
-                      ➔
-                    </span>
-                  </div>
-                </td>
-                {pointValues.slice(0, gamesCount).map((points, index) => (
-                  <td key={index} className="px-1.5 py-1.5 border border-gray-300 text-center font-bold text-xs">
-                    {points}
-                  </td>
-                ))}
-                <td className="border border-gray-300"></td>
-              </tr>
               <tr className="bg-gray-50">
                 <th className="border border-gray-300"></th>
                 <th className="border border-gray-300"></th>
-                <th className="border border-gray-300"></th>
-                {roundNames.slice(0, gamesCount).map((name, index) => (
-                  <th key={index} className="px-1 py-0.5 border border-gray-300 text-center text-[10px] font-bold text-gray-700 uppercase">
-                    {name}
-                  </th>
+                <th className="border border-gray-300">
+                  <div className="flex items-center justify-between px-2 py-1 border-l-4 border-l-amber-500 bg-amber-50/50">
+                    <span className="font-extrabold text-slate-900 text-xs">Scroll for more games</span>
+                    <span className="inline-flex items-center text-slate-950 font-black text-lg animate-pulse pr-1">
+                      ➔
+                    </span>
+                  </div>
+                </th>
+                {Array.from({ length: gamesCount }, (_, index) => (
+                  <th key={index} className="border border-gray-300"></th>
                 ))}
                 <th className="border border-gray-300"></th>
               </tr>
