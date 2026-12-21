@@ -577,7 +577,8 @@ export default function Leaderboard() {
                         isWinnerOrLeader ? 'bg-green-400 text-gray-900 font-bold' : 'text-gray-900 font-semibold'
                       }`}
                     >
-                      {player.userName}
+                      <div>{player.userName}</div>
+                      <div className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">Points Per Game</div>
                       {isTournamentComplete && winningNames.includes(player.userName) && (
                         <span className="ml-1 text-[10px] font-bold text-amber-800 bg-amber-200 px-1 py-0.2 rounded border border-amber-300">
                           Win
@@ -622,11 +623,11 @@ export default function Leaderboard() {
             <tfoot>
               <tr className="bg-yellow-100">
                 <td className="px-2.5 py-1.5 border border-gray-300 font-bold text-gray-900 text-xs" colSpan={3}>
-                  Points Per Game
+                  Points Per Round:
                 </td>
                 {pointValues.slice(0, gamesCount).map((points, index) => (
-                  <td key={index} className="px-1.5 py-1.5 border border-gray-300 text-center font-bold text-xs">
-                    {points}
+                  <td key={index} className="px-1.5 py-1.5 border border-gray-300 text-center font-black text-xs text-amber-900">
+                    {points} pt{points > 1 ? 's' : ''}
                   </td>
                 ))}
                 <td className="border border-gray-300"></td>
