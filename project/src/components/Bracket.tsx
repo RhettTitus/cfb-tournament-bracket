@@ -40,7 +40,6 @@ const TEAM_ALIASES: Record<string, string[]> = {
   ucf: ['ucf', 'central florida'],
 };
 
-// Use dark/secondary backgrounds for gold-primary schools so gold logos don't blend in
 const TEAM_COLOR_OVERRIDES: Record<string, string> = {
   'wake forest': '#000000',
   colorado: '#000000',
@@ -529,7 +528,7 @@ export default function Bracket({
         `}
       </style>
 
-      {/* Screen Title & Entry Header (hidden on print) */}
+      {/* Screen Title & Entry Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-blue-900/80 print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-400 font-black text-lg">
@@ -576,7 +575,6 @@ export default function Bracket({
         </div>
       </div>
 
-      {/* Compact Print-Only Title */}
       <div className="hidden print:block text-center text-base font-black uppercase tracking-wide text-slate-900 mb-1">
         {userName} — {bannerYear} College Football Playoff Bracket {totalEntries > 1 ? `(Entry ${entryNumber} of ${totalEntries})` : ''}
       </div>
@@ -591,9 +589,14 @@ export default function Bracket({
         </div>
       )}
 
-      {/* SVG Bracket Tree */}
-      <div className="w-full bg-slate-50 rounded-xl p-3 sm:p-5 overflow-x-auto shadow-inner border border-gray-300 text-slate-900 mb-6 print:bg-white print:border-none print:shadow-none print:p-0 print:m-0 print:overflow-visible">
-        <div className="w-full min-w-[850px] print:min-w-0 print:w-full">
+      {/* Helpful Mobile Swipe Banner */}
+      <div className="sm:hidden text-center text-[11px] font-bold text-amber-300 bg-amber-950/60 border border-amber-500/30 rounded-lg py-1 px-2 mb-2 print:hidden">
+        👈 Swipe horizontally to view full bracket 👉
+      </div>
+
+      {/* SVG Bracket Tree with smooth mobile scroll */}
+      <div className="w-full bg-slate-50 rounded-xl p-3 sm:p-5 overflow-x-auto touch-pan-x shadow-inner border border-gray-300 text-slate-900 mb-6 print:bg-white print:border-none print:shadow-none print:p-0 print:m-0 print:overflow-visible">
+        <div className="w-[1060px] min-w-[1060px] print:w-full print:min-w-0">
           <svg className="cfp-print-svg w-full h-auto block" viewBox="0 0 1160 930" preserveAspectRatio="xMidYMid meet">
             {/* Column Headers */}
             {['FIRST ROUND (CAMPUS)', 'QUARTERFINALS', 'SEMIFINALS', 'CHAMPIONSHIP'].map((title, idx) => (
