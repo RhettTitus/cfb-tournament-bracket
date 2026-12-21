@@ -623,9 +623,14 @@ export default function Leaderboard() {
               <tr className="bg-yellow-100">
                 <td className="border border-gray-300"></td>
                 <td className="border border-gray-300"></td>
-                <td className="px-2.5 py-1.5 border border-gray-300 font-bold text-gray-900 text-xs">
-                  Points Per Game
-                </td>
+                <td className="px-2.5 py-1.5 border border-gray-300 font-bold text-gray-900 text-xs whitespace-nowrap">
+  <div className="flex items-center justify-between gap-2">
+    <span>Points Per Game</span>
+    <span className="inline-flex items-center text-amber-600 font-black text-sm animate-pulse" title="Scroll right for more games">
+      →
+    </span>
+  </div>
+</td>
                 {pointValues.slice(0, gamesCount).map((points, index) => (
                   <td key={index} className="px-1.5 py-1.5 border border-gray-300 text-center font-bold text-xs">
                     {points}
