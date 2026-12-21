@@ -453,7 +453,7 @@ export default function Leaderboard() {
 
       <div className="mb-4 flex flex-wrap gap-3 justify-center">
         <div className="bg-blue-50 border-2 border-blue-300 rounded-lg p-3 text-center min-w-36 shadow-sm">
-          <div className="text-xs text-blue-700 font-bold uppercase mb-1">Total Players</div>
+          <div className="text-xs text-blue-700 font-bold uppercase mb-1">Total Brackets</div>
           <div className="text-2xl font-bold text-blue-900">{totalPlayers}</div>
         </div>
 
