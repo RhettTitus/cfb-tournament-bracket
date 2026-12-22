@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase, Game, Team } from '../lib/supabase';
-import { Check, X, Lock, CheckCircle, Info, Printer, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
+import { Check, X, Lock, CheckCircle, Info, Printer } from 'lucide-react';
 
 interface BracketProps {
   isLocked: boolean;
@@ -158,7 +158,6 @@ export default function Bracket({
   const [bracketSubmitted, setBracketSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [zoomScale, setZoomScale] = useState(1);
 
   useEffect(() => {
     loadBracketData();
@@ -418,7 +417,7 @@ export default function Bracket({
   const colX = [25, 255, 485, 715];
   const champX = 945;
 
-  const TeamCardSlot = ({
+  const SvgTeamSlot = ({
     x,
     y,
     team,
@@ -687,7 +686,7 @@ export default function Bracket({
         </div>
       </div>
 
-      {/* SVG Bracket Tree with Pinch / Zoom Controls */}
+      {/* 1:1 Pixel-Matched HTML + SVG Overlay Bracket */}
       <div className="w-full bg-slate-50 rounded-xl p-2 sm:p-4 shadow-inner border border-gray-300 text-slate-900 mb-6 print:bg-white print:border-none print:shadow-none print:p-0 print:m-0">
         <div className="w-full overflow-x-auto touch-pan-x pb-2 print:overflow-visible">
           <div
