@@ -4,6 +4,7 @@ import { supabase, syncLiveCfpGames, LiveGameInfo, TournamentSettings, Team, Gam
 
 interface AdminSettingsProps {
   isAdmin: boolean;
+  onEditPlayer?: (playerName: string) => void;
 }
 
 const ALL_FBS_TEAMS = [
@@ -154,7 +155,7 @@ function SearchableTeamDropdown({
   );
 }
 
-export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
+export default function AdminSettings({ isAdmin, onEditPlayer }: AdminSettingsProps) {
   const [settings, setSettings] = useState<TournamentSettings | null>(null);
   const [bannerYear, setBannerYear] = useState('');
   const [deadline, setDeadline] = useState('');
@@ -164,7 +165,7 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
   const [syncing, setSyncing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
-  const [activeTab, setActiveTab] = useState<'settings' | 'teams' | 'games' | 'players' | 'reset'>('teams');
+  const [activeTab, setActiveTab] = useState<'settings' | 'teams' | 'games' | 'players' | 'reset'>('players');
 
   const [seedNames, setSeedNames] = useState<Record<number, string>>({
     1: '', 2: '', 3: '', 4: '', 5: '', 6: '', 7: '', 8: '', 9: '', 10: '', 11: '', 12: ''
@@ -350,6 +351,16 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
     }
   };
 
+  const handleToggleSubmitted = async (playerId: string, playerName: string, currentStatus: boolean) => {
+    try {
+      await supabase.from('users').update({ bracket_submitted: !currentStatus }).eq('id', playerId);
+      setMessage(`"${playerName}" marked as ${!currentStatus ? 'Submitted' : 'Not Submitted'}.`);
+      loadData();
+    } catch {
+      setMessage('Error updating submission status.');
+    }
+  };
+
   const handleDeletePlayer = async (playerId: string, playerName: string) => {
     if (!confirm(`Delete ${playerName}?`)) return;
     try {
@@ -386,13 +397,17 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
   if (!isAdmin) return <div className="p-6 text-center font-bold">Access Denied</div>;
   if (loading) return <div className="p-6 text-center font-bold text-white">Loading...</div>;
 
+  const visiblePlayers = players.filter(
+    (p) => p.display_name && !p.display_name.trim().toLowerCase().endsWith('_auth')
+  );
+
   return (
     <div className="p-4 sm:p-6 max-w-5xl mx-auto font-sans text-gray-900">
       <div className="flex gap-2 mb-6 flex-wrap">
-        <button onClick={() => setActiveTab('teams')} className={`px-5 py-2 rounded-lg font-bold text-sm cursor-pointer ${activeTab === 'teams' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Teams / Seeds</button>
-        <button onClick={() => setActiveTab('games')} className={`px-5 py-2 rounded-lg font-bold text-sm cursor-pointer ${activeTab === 'games' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Manage Games</button>
-        <button onClick={() => setActiveTab('settings')} className={`px-5 py-2 rounded-lg font-bold text-sm cursor-pointer ${activeTab === 'settings' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Settings</button>
         <button onClick={() => setActiveTab('players')} className={`px-5 py-2 rounded-lg font-bold text-sm cursor-pointer ${activeTab === 'players' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Players</button>
+        <button onClick={() => setActiveTab('games')} className={`px-5 py-2 rounded-lg font-bold text-sm cursor-pointer ${activeTab === 'games' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Manage Games</button>
+        <button onClick={() => setActiveTab('teams')} className={`px-5 py-2 rounded-lg font-bold text-sm cursor-pointer ${activeTab === 'teams' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Teams / Seeds</button>
+        <button onClick={() => setActiveTab('settings')} className={`px-5 py-2 rounded-lg font-bold text-sm cursor-pointer ${activeTab === 'settings' ? 'bg-amber-500 text-slate-950 shadow' : 'bg-gray-200'}`}>Settings</button>
         <button onClick={() => setActiveTab('reset')} className={`px-5 py-2 rounded-lg font-bold text-sm cursor-pointer ${activeTab === 'reset' ? 'bg-red-600 text-white shadow' : 'bg-gray-200'}`}>Reset</button>
       </div>
 
@@ -538,11 +553,43 @@ export default function AdminSettings({ isAdmin }: AdminSettingsProps) {
 
       {activeTab === 'players' && (
         <div className="bg-white rounded-xl shadow-md p-6 space-y-3">
-          <h2 className="font-black text-lg mb-2">Registered Players</h2>
-          {players.map((p) => (
-            <div key={p.id} className="flex justify-between items-center p-3 border rounded-xl">
-              <span className="font-bold">{p.display_name}</span>
-              <div className="flex gap-2">
+          <h2 className="font-black text-lg mb-2">Registered Players ({visiblePlayers.length})</h2>
+          {visiblePlayers.map((p) => (
+            <div key={p.id} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 p-3 border rounded-xl">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold">{p.display_name}</span>
+                {p.bracket_submitted ? (
+                  <span className="text-[11px] font-bold bg-green-100 text-green-800 px-2 py-0.5 rounded-full">
+                    ✓ Submitted
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+                    Not Submitted
+                  </span>
+                )}
+                <span className="text-xs text-gray-500 font-semibold">
+                  TB: {p.tiebreaker_score ?? 'None'}
+                </span>
+              </div>
+              <div className="flex gap-2 flex-wrap">
+                {onEditPlayer && (
+                  <button
+                    onClick={() => onEditPlayer(p.display_name)}
+                    className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-lg text-xs font-bold cursor-pointer"
+                  >
+                    Edit Bracket
+                  </button>
+                )}
+                <button
+                  onClick={() => handleToggleSubmitted(p.id, p.display_name, !!p.bracket_submitted)}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                    p.bracket_submitted
+                      ? 'bg-gray-100 hover:bg-gray-200 text-gray-800'
+                      : 'bg-green-100 hover:bg-green-200 text-green-800'
+                  }`}
+                >
+                  {p.bracket_submitted ? 'Unsubmit' : 'Mark Submitted'}
+                </button>
                 <button
                   onClick={async () => {
                     await supabase.from('users').update({ password: null }).eq('display_name', p.display_name);
