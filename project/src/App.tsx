@@ -7,7 +7,7 @@ import Leaderboard from './components/Leaderboard';
 import Payments from './components/Payments';
 import AdminSettings from './components/AdminSettings';
 import CountdownTimer from './components/CountdownTimer';
-import { Trophy, BarChart3, DollarSign, Settings, User, PlusCircle, ArrowDown, Layers } from 'lucide-react';
+import { Trophy, BarChart3, DollarSign, Settings, User, PlusCircle, ArrowDown, Layers, ArrowLeft } from 'lucide-react';
 
 export default function App() {
   const [baseUserName, setBaseUserName] = useState<string | null>(null);
@@ -17,6 +17,10 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('bracket');
   const [settings, setSettings] = useState<TournamentSettings | null>(null);
   const [isLocked, setIsLocked] = useState(false);
+
+  // Admin override state for editing any player's bracket
+  const [adminViewingName, setAdminViewingName] = useState<string | null>(null);
+  const [adminViewingEntries, setAdminViewingEntries] = useState<string[]>([]);
 
   useEffect(() => {
     if (isLocked) {
@@ -94,6 +98,8 @@ export default function App() {
     setBaseUserName(cleanBase);
     setIsReturningUser(!isNew);
     setIsAdmin(isAdminLogin);
+    setAdminViewingName(null);
+    setAdminViewingEntries([]);
 
     localStorage.setItem('cfb_bracket_is_admin', String(isAdminLogin));
 
@@ -132,6 +138,38 @@ export default function App() {
     }
 
     await loadUserEntriesFromDb(cleanBase);
+  };
+
+  const handleAdminEditPlayer = async (playerName: string) => {
+    if (!isAdmin) return;
+    const cleanBase = playerName.replace(/\s+(1|2)$/, '').trim();
+    try {
+      const entry1 = cleanBase;
+      const entry2 = `${cleanBase} 2`;
+      const { data: userRecords } = await supabase
+        .from('users')
+        .select('display_name')
+        .in('display_name', [entry1, entry2]);
+
+      const foundNames = (userRecords || []).map((u) => u.display_name);
+      const entries = foundNames.includes(entry1) ? [entry1] : [];
+      if (foundNames.includes(entry2)) entries.push(entry2);
+      if (entries.length === 0) entries.push(playerName.trim());
+
+      setAdminViewingName(cleanBase);
+      setAdminViewingEntries(entries);
+      setActiveTab('bracket');
+    } catch {
+      setAdminViewingName(cleanBase);
+      setAdminViewingEntries([playerName.trim()]);
+      setActiveTab('bracket');
+    }
+  };
+
+  const handleExitAdminEdit = () => {
+    setAdminViewingName(null);
+    setAdminViewingEntries([]);
+    setActiveTab('settings');
   };
 
   const handleAddSecondBracket = async () => {
@@ -183,6 +221,8 @@ export default function App() {
     setBaseUserName(null);
     setUserEntries([]);
     setIsAdmin(false);
+    setAdminViewingName(null);
+    setAdminViewingEntries([]);
     localStorage.removeItem('cfb_bracket_base_user');
     localStorage.removeItem('cfb_bracket_user');
     localStorage.removeItem('cfb_bracket_user_entries');
@@ -194,7 +234,9 @@ export default function App() {
   }
 
   const currentYear = settings?.banner_year || new Date().getFullYear();
-  const hasMultipleEntries = userEntries.length >= 2;
+  const isAdminEditingOther = Boolean(isAdmin && adminViewingName && adminViewingEntries.length > 0);
+  const displayedEntries = isAdminEditingOther ? adminViewingEntries : userEntries;
+  const hasMultipleEntries = displayedEntries.length >= 2;
 
   return (
     <div className="min-h-screen bg-[#070d1e] text-white flex flex-col font-sans print:bg-white print:text-black">
@@ -264,7 +306,7 @@ export default function App() {
               }`}
             >
               <Trophy className="w-4 h-4 text-amber-600" />
-              My Bracket{userEntries.length > 1 ? 's' : ''} ({userEntries.length})
+              {isAdminEditingOther ? `Editing: ${adminViewingName}` : `My Bracket${userEntries.length > 1 ? 's' : ''} (${userEntries.length})`}
             </button>
 
             <button
@@ -306,13 +348,27 @@ export default function App() {
       <main className="max-w-7xl mx-auto py-6 px-4 flex-1 w-full text-slate-900 print:p-0 print:m-0 print:max-w-none">
         {activeTab === 'bracket' && (
           <div className="space-y-12 print:space-y-0">
+            {isAdminEditingOther && (
+              <div className="bg-amber-500 text-slate-950 rounded-xl p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg border-2 border-amber-300 print:hidden">
+                <div className="font-black text-sm uppercase tracking-wide">
+                  🔧 Admin Edit Mode: Viewing &quot;{adminViewingName}&quot; (Deadlines bypassed—click Change Picks, edit tiebreaker, or Submit Bracket below)
+                </div>
+                <button
+                  onClick={handleExitAdminEdit}
+                  className="px-4 py-1.5 bg-slate-950 hover:bg-slate-800 text-amber-400 rounded-lg text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer flex-shrink-0"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" /> Back to Admin Players
+                </button>
+              </div>
+            )}
+
             {hasMultipleEntries && (
               <div className="bg-[#0b1b3d] border border-blue-900/80 rounded-xl p-3 flex items-center justify-between gap-3 text-white print:hidden">
                 <span className="text-xs sm:text-sm font-bold text-amber-300 uppercase tracking-wider">
-                  You have 2 Bracket Entries:
+                  {isAdminEditingOther ? `${adminViewingName} has 2 Bracket Entries:` : 'You have 2 Bracket Entries:'}
                 </span>
                 <div className="flex gap-2 flex-wrap">
-                  {userEntries.map((entry, idx) => (
+                  {displayedEntries.map((entry, idx) => (
                     <a
                       key={entry}
                       href={`#bracket-${entry.replace(/\s+/g, '-')}`}
@@ -331,7 +387,7 @@ export default function App() {
               </div>
             )}
 
-            {userEntries.map((entryName, idx) => (
+            {displayedEntries.map((entryName, idx) => (
               <Bracket
                 key={entryName}
                 isLocked={isLocked}
@@ -339,20 +395,20 @@ export default function App() {
                 userName={entryName}
                 bannerYear={settings?.banner_year || new Date().getFullYear().toString()}
                 entryNumber={idx + 1}
-                totalEntries={userEntries.length}
-                primaryUserName={userEntries[0]}
+                totalEntries={displayedEntries.length}
+                primaryUserName={displayedEntries[0]}
               />
             ))}
 
             {hasMultipleEntries && (
               <OverlapBracket
-                entry1={userEntries[0]}
-                entry2={userEntries[1]}
+                entry1={displayedEntries[0]}
+                entry2={displayedEntries[1]}
                 bannerYear={settings?.banner_year || new Date().getFullYear().toString()}
               />
             )}
 
-            {!hasMultipleEntries && (!isLocked || isAdmin) && (
+            {!isAdminEditingOther && !hasMultipleEntries && (!isLocked || isAdmin) && (
               <div className="text-center p-6 bg-[#0b1b3d] border-2 border-dashed border-amber-400/60 rounded-2xl print:hidden">
                 <h3 className="text-lg font-bold text-white mb-1">Want to enter a second bracket?</h3>
                 <p className="text-xs text-blue-200 mb-4">You can enter up to 2 brackets ($5.00 each) before kickoff.</p>
@@ -369,7 +425,7 @@ export default function App() {
 
         {activeTab === 'leaderboard' && <Leaderboard />}
         {activeTab === 'payments' && <Payments isAdmin={isAdmin} />}
-        {activeTab === 'settings' && <AdminSettings isAdmin={isAdmin} />}
+        {activeTab === 'settings' && <AdminSettings isAdmin={isAdmin} onEditPlayer={handleAdminEditPlayer} />}
       </main>
 
       {/* FOOTER */}
