@@ -270,16 +270,13 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
   const colX = [25, 255, 485, 715];
   const champX = 945;
 
-  const SingleCard = ({
+  // Single team card without badge inside it so team names have 100% of the bar!
+  const CleanCard = ({
     team,
     game,
-    badgeText,
-    badgeColor,
   }: {
     team: Team;
     game?: Game;
-    badgeText?: string;
-    badgeColor?: string;
   }) => {
     const meta = getTeamMeta(team.name, espnDir);
     const status: PickStatus = game ? getPickStatus(game, team.id, eliminatedTeamIds) : 'none';
@@ -290,23 +287,21 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
     let textClass = 'text-white';
     let cardBg = 'bg-slate-900';
     let opacity = '';
-    let finalBadgeBg = badgeColor || 'bg-blue-600';
 
     if (isWon) {
       borderClass = 'border-emerald-500 ring-1 ring-emerald-500/50';
       textClass = 'text-emerald-300';
       cardBg = 'bg-slate-950';
-      finalBadgeBg = 'bg-emerald-600';
     } else if (isLost) {
       borderClass = 'border-red-500/90 ring-1 ring-red-500/40';
       textClass = 'line-through decoration-red-500 decoration-2 text-red-300';
       cardBg = 'bg-slate-950';
       opacity = 'opacity-80';
-      finalBadgeBg = 'bg-red-600';
     }
 
     return (
-      <div className={`w-full h-full flex items-stretch overflow-hidden rounded border ${borderClass} ${cardBg} ${opacity} shadow-xs`}>
+      <div className={`w-full h-full flex items-stretch overflow-hidden rounded border-2 ${borderClass} ${cardBg} ${opacity} shadow-xs`}>
+        {/* Seed Number */}
         <span
           className={`w-7 flex-shrink-0 font-black text-xs flex items-center justify-center ${
             isLost ? 'bg-red-900 text-red-200' : isWon ? 'bg-emerald-400 text-slate-950' : 'bg-amber-400 text-slate-950'
@@ -314,6 +309,8 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
         >
           {team.rank || team.seed}
         </span>
+
+        {/* Logo Box */}
         <span
           className="w-8 flex-shrink-0 flex items-center justify-center p-1"
           style={{ backgroundColor: meta?.color || '#334155' }}
@@ -324,15 +321,12 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
             <span className="text-[10px] font-black text-white">{team.name.slice(0, 2).toUpperCase()}</span>
           )}
         </span>
-        <span className={`flex-1 flex items-center justify-between px-2 text-[11px] font-black uppercase tracking-tight ${textClass} truncate`}>
+
+        {/* Full Team Name Bar (Full width, zero truncation!) */}
+        <span className={`flex-1 flex items-center justify-between px-2 text-[11.5px] font-black uppercase tracking-tight ${textClass} truncate`}>
           <span className="truncate">{team.name}</span>
-          {badgeText && (
-            <span className={`text-[9px] font-black px-1.5 py-0.5 rounded ml-1 flex-shrink-0 text-white ${finalBadgeBg} flex items-center gap-0.5`}>
-              {isWon && <Check className="w-2.5 h-2.5" />}
-              {isLost && <X className="w-2.5 h-2.5" />}
-              {badgeText}
-            </span>
-          )}
+          {isWon && <Check className="w-3.5 h-3.5 text-emerald-400 ml-1 flex-shrink-0" />}
+          {isLost && <X className="w-3.5 h-3.5 text-red-400 ml-1 flex-shrink-0" />}
         </span>
       </div>
     );
@@ -355,6 +349,7 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
     game?: Game;
     label?: string;
   }) => {
+    // 1. Fixed Team (Seed Matchup or BYE)
     if (fixedTeam) {
       return (
         <>
@@ -367,7 +362,7 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
             </div>
           )}
           <div style={{ left: `${x}px`, top: `${y - slotH / 2}px`, width: `${slotW}px`, height: `${slotH}px` }} className="absolute">
-            <SingleCard team={fixedTeam} game={game} />
+            <CleanCard team={fixedTeam} game={game} />
           </div>
         </>
       );
@@ -377,22 +372,57 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
     const t1 = team1 || null;
     const t2 = team2 || null;
 
+    // 2. Both brackets agree: Badge sits cleanly ABOVE the card!
     if (isAgree && t1) {
+      const status: PickStatus = game ? getPickStatus(game, t1.id, eliminatedTeamIds) : 'none';
+      const isWon = status === 'won';
+      const isLost = status === 'lost';
+
+      const badgeBg = isLost ? 'bg-red-600 text-white' : isWon ? 'bg-emerald-600 text-white' : 'bg-emerald-700 text-white';
+
       return (
-        <div style={{ left: `${x}px`, top: `${y - slotH / 2}px`, width: `${slotW}px`, height: `${slotH}px` }} className="absolute">
-          <SingleCard team={t1} game={game} badgeText="#1 & #2" badgeColor="bg-emerald-600" />
-        </div>
+        <>
+          {/* Badge ABOVE the box */}
+          <div
+            style={{ left: `${x}px`, top: `${y - slotH / 2 - 17}px` }}
+            className="absolute flex items-center pointer-events-none z-10"
+          >
+            <span className={`inline-flex items-center gap-1 text-[9px] font-black px-2 py-0.5 rounded-full shadow-xs uppercase tracking-wide ${badgeBg}`}>
+              {isWon && <Check className="w-2.5 h-2.5" />}
+              {isLost && <X className="w-2.5 h-2.5" />}
+              <span>#1 & #2 Agree</span>
+            </span>
+          </div>
+
+          <div style={{ left: `${x}px`, top: `${y - slotH / 2}px`, width: `${slotW}px`, height: `${slotH}px` }} className="absolute">
+            <CleanCard team={t1} game={game} />
+          </div>
+        </>
       );
     }
 
+    // 3. Split Pick: #1 label sits ABOVE top card, #2 label sits BELOW bottom card!
     if (t1 || t2) {
       return (
-        <div style={{ left: `${x}px`, top: `${y - 29}px`, width: `${slotW}px`, height: '58px' }} className="absolute flex flex-col justify-between">
-          <div className="h-[27px]">
-            {t1 ? <SingleCard team={t1} game={game} badgeText="#1" badgeColor="bg-blue-600" /> : <div className="h-full rounded bg-slate-200" />}
+        <div style={{ left: `${x}px`, top: `${y - 36}px`, width: `${slotW}px` }} className="absolute z-10">
+          {/* Top Card (Entry 1) with label ABOVE */}
+          <div className="mb-2">
+            <div className="text-[9px] font-black text-blue-400 uppercase tracking-wide mb-0.5 flex items-center gap-1">
+              <span>Bracket #1 Pick</span>
+            </div>
+            <div style={{ width: `${slotW}px`, height: `${slotH}px` }}>
+              {t1 ? <CleanCard team={t1} game={game} /> : <div className="h-full rounded bg-slate-200" />}
+            </div>
           </div>
-          <div className="h-[27px]">
-            {t2 ? <SingleCard team={t2} game={game} badgeText="#2" badgeColor="bg-amber-600" /> : <div className="h-full rounded bg-slate-200" />}
+
+          {/* Bottom Card (Entry 2) with label BELOW */}
+          <div>
+            <div style={{ width: `${slotW}px`, height: `${slotH}px` }}>
+              {t2 ? <CleanCard team={t2} game={game} /> : <div className="h-full rounded bg-slate-200" />}
+            </div>
+            <div className="text-[9px] font-black text-amber-400 uppercase tracking-wide mt-0.5 flex items-center gap-1">
+              <span>Bracket #2 Pick</span>
+            </div>
           </div>
         </div>
       );
@@ -474,7 +504,7 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
               </span>
             </div>
             <p className="text-xs text-blue-200 mt-0.5">
-              Green <span className="text-emerald-400 font-bold">✓</span> = hit. Red <span className="text-red-400 font-bold">✕ strikethrough</span> = eliminated. Split rows = your divergent hedges.
+              Pill above card = agreed pick. Split cards with <span className="text-blue-400 font-bold">#1 above</span> & <span className="text-amber-400 font-bold">#2 below</span> = divergent hedges.
             </p>
           </div>
         </div>
@@ -590,7 +620,7 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
 
             {/* National Champion Comparison */}
             <div
-              style={{ left: `${champX}px`, top: '432px', width: `${slotW}px` }}
+              style={{ left: `${champX}px`, top: '428px', width: `${slotW}px` }}
               className="absolute text-center text-[13px] font-black text-amber-600 tracking-wider pointer-events-none"
             >
               🏆 CHAMPION PICK
