@@ -270,7 +270,6 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
   const colX = [25, 255, 485, 715];
   const champX = 945;
 
-  // Single team card without badge inside it so team names have 100% of the bar!
   const CleanCard = ({
     team,
     game,
@@ -301,7 +300,6 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
 
     return (
       <div className={`w-full h-full flex items-stretch overflow-hidden rounded border-2 ${borderClass} ${cardBg} ${opacity} shadow-xs`}>
-        {/* Seed Number */}
         <span
           className={`w-7 flex-shrink-0 font-black text-xs flex items-center justify-center ${
             isLost ? 'bg-red-900 text-red-200' : isWon ? 'bg-emerald-400 text-slate-950' : 'bg-amber-400 text-slate-950'
@@ -309,8 +307,6 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
         >
           {team.rank || team.seed}
         </span>
-
-        {/* Logo Box */}
         <span
           className="w-8 flex-shrink-0 flex items-center justify-center p-1"
           style={{ backgroundColor: meta?.color || '#334155' }}
@@ -321,8 +317,6 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
             <span className="text-[10px] font-black text-white">{team.name.slice(0, 2).toUpperCase()}</span>
           )}
         </span>
-
-        {/* Full Team Name Bar (Full width, zero truncation!) */}
         <span className={`flex-1 flex items-center justify-between px-2 text-[11.5px] font-black uppercase tracking-tight ${textClass} truncate`}>
           <span className="truncate">{team.name}</span>
           {isWon && <Check className="w-3.5 h-3.5 text-emerald-400 ml-1 flex-shrink-0" />}
@@ -349,14 +343,14 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
     game?: Game;
     label?: string;
   }) => {
-    // 1. Fixed Team (Seed Matchup or BYE)
+    // 1. Fixed Seed or BYE
     if (fixedTeam) {
       return (
         <>
           {label && (
             <div
               style={{ left: `${x}px`, top: `${y - slotH / 2 - 15}px` }}
-              className="absolute text-[9px] font-extrabold text-slate-500 tracking-wider uppercase leading-none select-none pointer-events-none"
+              className="absolute text-[10px] font-black text-slate-600 tracking-wider uppercase leading-none select-none pointer-events-none"
             >
               {label}
             </div>
@@ -372,56 +366,40 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
     const t1 = team1 || null;
     const t2 = team2 || null;
 
-    // 2. Both brackets agree: Badge sits cleanly ABOVE the card!
+    // 2. Both brackets agreed: Render ONLY the single team card (No "#1 & #2 Agree" badge at all!)
     if (isAgree && t1) {
-      const status: PickStatus = game ? getPickStatus(game, t1.id, eliminatedTeamIds) : 'none';
-      const isWon = status === 'won';
-      const isLost = status === 'lost';
-
-      const badgeBg = isLost ? 'bg-red-600 text-white' : isWon ? 'bg-emerald-600 text-white' : 'bg-emerald-700 text-white';
-
       return (
-        <>
-          {/* Badge ABOVE the box */}
-          <div
-            style={{ left: `${x}px`, top: `${y - slotH / 2 - 17}px` }}
-            className="absolute flex items-center pointer-events-none z-10"
-          >
-            <span className={`inline-flex items-center gap-1 text-[9px] font-black px-2 py-0.5 rounded-full shadow-xs uppercase tracking-wide ${badgeBg}`}>
-              {isWon && <Check className="w-2.5 h-2.5" />}
-              {isLost && <X className="w-2.5 h-2.5" />}
-              <span>#1 & #2 Agree</span>
-            </span>
-          </div>
-
-          <div style={{ left: `${x}px`, top: `${y - slotH / 2}px`, width: `${slotW}px`, height: `${slotH}px` }} className="absolute">
-            <CleanCard team={t1} game={game} />
-          </div>
-        </>
+        <div style={{ left: `${x}px`, top: `${y - slotH / 2}px`, width: `${slotW}px`, height: `${slotH}px` }} className="absolute">
+          <CleanCard team={t1} game={game} />
+        </div>
       );
     }
 
-    // 3. Split Pick: #1 label sits ABOVE top card, #2 label sits BELOW bottom card!
+    // 3. Brackets disagree (Split): Solid high-contrast badges (White text on Blue & Orange)
     if (t1 || t2) {
       return (
-        <div style={{ left: `${x}px`, top: `${y - 36}px`, width: `${slotW}px` }} className="absolute z-10">
-          {/* Top Card (Entry 1) with label ABOVE */}
-          <div className="mb-2">
-            <div className="text-[9px] font-black text-blue-400 uppercase tracking-wide mb-0.5 flex items-center gap-1">
-              <span>Bracket #1 Pick</span>
+        <div style={{ left: `${x}px`, top: `${y - 42}px`, width: `${slotW}px` }} className="absolute z-10">
+          {/* Top Card (Bracket #1 Pick) */}
+          <div>
+            <div className="mb-0.5">
+              <span className="inline-block bg-blue-700 text-white font-black text-[9.5px] px-2 py-0.5 rounded shadow-xs uppercase tracking-wider">
+                Bracket #1 Pick
+              </span>
             </div>
             <div style={{ width: `${slotW}px`, height: `${slotH}px` }}>
               {t1 ? <CleanCard team={t1} game={game} /> : <div className="h-full rounded bg-slate-200" />}
             </div>
           </div>
 
-          {/* Bottom Card (Entry 2) with label BELOW */}
-          <div>
+          {/* Bottom Card (Bracket #2 Pick) */}
+          <div className="mt-2.5">
+            <div className="mb-0.5">
+              <span className="inline-block bg-orange-600 text-white font-black text-[9.5px] px-2 py-0.5 rounded shadow-xs uppercase tracking-wider">
+                Bracket #2 Pick
+              </span>
+            </div>
             <div style={{ width: `${slotW}px`, height: `${slotH}px` }}>
               {t2 ? <CleanCard team={t2} game={game} /> : <div className="h-full rounded bg-slate-200" />}
-            </div>
-            <div className="text-[9px] font-black text-amber-400 uppercase tracking-wide mt-0.5 flex items-center gap-1">
-              <span>Bracket #2 Pick</span>
             </div>
           </div>
         </div>
@@ -453,6 +431,8 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
       />
     );
   };
+
+  const champGame = games.find((g) => g.round === 4 && g.game_number === 1);
 
   return (
     <div
@@ -504,7 +484,7 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
               </span>
             </div>
             <p className="text-xs text-blue-200 mt-0.5">
-              Pill above card = agreed pick. Split cards with <span className="text-blue-400 font-bold">#1 above</span> & <span className="text-amber-400 font-bold">#2 below</span> = divergent hedges.
+              Single card = agreed pick. Split cards with <span className="text-blue-300 font-bold">#1 Pick</span> & <span className="text-orange-300 font-bold">#2 Pick</span> = your divergent hedges.
             </p>
           </div>
         </div>
@@ -621,11 +601,11 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
             {/* National Champion Comparison */}
             <div
               style={{ left: `${champX}px`, top: '428px', width: `${slotW}px` }}
-              className="absolute text-center text-[13px] font-black text-amber-600 tracking-wider pointer-events-none"
+              className="absolute text-center text-[13px] font-black text-slate-900 tracking-wider pointer-events-none"
             >
               🏆 CHAMPION PICK
             </div>
-            <OverlapSlot x={champX} y={490} team1={champ1} team2={champ2} game={r4g1} />
+            <OverlapSlot x={champX} y={490} team1={champ1} team2={champ2} game={champGame} />
 
           </div>
         </div>
