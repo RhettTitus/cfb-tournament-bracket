@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { DollarSign, Trophy, Radio, Lock } from 'lucide-react';
+import { DollarSign, Trophy, Radio, Lock, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { supabase, syncLiveCfpGames, LiveGameInfo } from '../lib/supabase';
 
 const teamAbbreviations: Record<string, string> = {
@@ -202,6 +202,7 @@ export default function Leaderboard() {
   const [deadlineStr, setDeadlineStr] = useState<string | null>(null);
   const [liveGames, setLiveGames] = useState<LiveGameInfo[]>([]);
   const [loading, setLoading] = useState(true);
+  const [zoomScale, setZoomScale] = useState(1);
 
   const loadLeaderboard = useCallback(async (showSpinner: boolean = false) => {
     if (showSpinner) setLoading(true);
@@ -515,9 +516,46 @@ export default function Leaderboard() {
         )}
       </div>
 
+      {/* Helpful Mobile Zoom Controls Bar */}
+      <div className="flex items-center justify-between bg-amber-950/60 border border-amber-500/30 rounded-lg py-1.5 px-3 mb-2">
+        <span className="text-[11px] font-bold text-amber-300">
+          🔍 Zoom / Swipe to view leaderboard:
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setZoomScale((prev) => Math.max(0.5, prev - 0.15))}
+            className="px-2 py-0.5 bg-amber-500 text-slate-950 font-black rounded text-xs cursor-pointer hover:bg-amber-400"
+            title="Zoom Out"
+          >
+            <ZoomOut className="w-3.5 h-3.5 inline" />
+          </button>
+          <span className="text-xs font-mono font-bold text-amber-300 w-11 text-center">
+            {Math.round(zoomScale * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={() => setZoomScale((prev) => Math.min(1.4, prev + 0.15))}
+            className="px-2 py-0.5 bg-amber-500 text-slate-950 font-black rounded text-xs cursor-pointer hover:bg-amber-400"
+            title="Zoom In"
+          >
+            <ZoomIn className="w-3.5 h-3.5 inline" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoomScale(1)}
+            className="px-2 py-0.5 bg-slate-800 text-slate-200 font-bold rounded text-xs cursor-pointer hover:bg-slate-700 ml-1"
+            title="Reset Zoom"
+          >
+            <RotateCcw className="w-3.5 h-3.5 inline" />
+          </button>
+        </div>
+      </div>
+
       <div className="bg-white rounded-lg shadow-lg overflow-hidden border border-gray-300">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-xs sm:text-sm">
+        <div className="overflow-x-auto touch-pan-x">
+          <div style={{ transform: `scale(${zoomScale})`, transformOrigin: 'top left', transition: 'transform 0.15s ease-out' }}>
+            <table className="w-full border-collapse text-xs sm:text-sm">
             <thead>
               <tr className="bg-yellow-100 text-gray-900">
                 <th className="px-1.5 py-1.5 border border-gray-300 text-center font-black text-[10px] leading-tight whitespace-normal max-w-[58px] bg-amber-100 text-slate-900">
@@ -621,7 +659,8 @@ export default function Leaderboard() {
                 );
               })}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
       </div>
 
