@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase, Game, Team } from '../lib/supabase';
-import { Check, X, Lock, CheckCircle, Info, Printer } from 'lucide-react';
+import { Check, X, Lock, CheckCircle, Info, Printer, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 
 interface BracketProps {
   isLocked: boolean;
@@ -158,6 +158,7 @@ export default function Bracket({
   const [bracketSubmitted, setBracketSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [zoomScale, setZoomScale] = useState(1);
 
   useEffect(() => {
     loadBracketData();
@@ -367,7 +368,6 @@ export default function Bracket({
     );
   }
 
-  // Track all eliminated teams across completed games
   const eliminatedTeamIds = new Set<string>();
   games.forEach((g) => {
     if (g.winner_id) {
@@ -651,15 +651,49 @@ export default function Bracket({
         </div>
       )}
 
-      {/* Helpful Mobile Swipe Banner */}
-      <div className="sm:hidden text-center text-[11px] font-bold text-amber-300 bg-amber-950/60 border border-amber-500/30 rounded-lg py-1 px-2 mb-2 print:hidden">
-        👈 Swipe horizontally to view full bracket 👉
+      {/* Helpful Mobile Zoom & Swipe Controls */}
+      <div className="flex items-center justify-between bg-amber-950/60 border border-amber-500/30 rounded-lg py-1.5 px-3 mb-2 print:hidden">
+        <span className="text-[11px] font-bold text-amber-300">
+          🔍 Zoom / Swipe to view bracket:
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setZoomScale((prev) => Math.max(0.6, prev - 0.15))}
+            className="px-2 py-0.5 bg-amber-500 text-slate-950 font-black rounded text-xs cursor-pointer hover:bg-amber-400"
+            title="Zoom Out"
+          >
+            <ZoomOut className="w-3.5 h-3.5 inline" />
+          </button>
+          <span className="text-xs font-mono font-bold text-amber-300 w-11 text-center">
+            {Math.round(zoomScale * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={() => setZoomScale((prev) => Math.min(1.4, prev + 0.15))}
+            className="px-2 py-0.5 bg-amber-500 text-slate-950 font-black rounded text-xs cursor-pointer hover:bg-amber-400"
+            title="Zoom In"
+          >
+            <ZoomIn className="w-3.5 h-3.5 inline" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoomScale(1)}
+            className="px-2 py-0.5 bg-slate-800 text-slate-200 font-bold rounded text-xs cursor-pointer hover:bg-slate-700 ml-1"
+            title="Reset Zoom"
+          >
+            <RotateCcw className="w-3.5 h-3.5 inline" />
+          </button>
+        </div>
       </div>
 
-      {/* 1:1 Pixel-Matched HTML + SVG Overlay Bracket */}
+      {/* SVG Bracket Tree with Pinch / Zoom Controls */}
       <div className="w-full bg-slate-50 rounded-xl p-2 sm:p-4 shadow-inner border border-gray-300 text-slate-900 mb-6 print:bg-white print:border-none print:shadow-none print:p-0 print:m-0">
         <div className="w-full overflow-x-auto touch-pan-x pb-2 print:overflow-visible">
-          <div className="cfp-print-canvas relative w-[1160px] h-[930px] mx-auto select-none">
+          <div
+            style={{ transform: `scale(${zoomScale})`, transformOrigin: 'top left', transition: 'transform 0.15s ease-out' }}
+            className="cfp-print-canvas relative w-[1160px] h-[930px] mx-auto select-none"
+          >
 
             <svg
               width={1160}
@@ -682,7 +716,6 @@ export default function Bracket({
               {renderConnector(colX[3], 270, 710)}
             </svg>
 
-            {/* Column Header Pills */}
             {['FIRST ROUND (CAMPUS)', 'QUARTERFINALS', 'SEMIFINALS', 'CHAMPIONSHIP'].map((title, idx) => (
               <div
                 key={idx}
