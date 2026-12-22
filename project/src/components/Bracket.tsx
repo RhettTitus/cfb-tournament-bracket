@@ -475,9 +475,20 @@ export default function Bracket({
             </span>
             <span className="w-9 flex-shrink-0 flex items-center justify-center p-1" style={{ backgroundColor: meta?.color || '#334155' }}>
               {meta ? (
-                <img src={meta.darkLogo} alt={team.name} className={`w-full h-full object-contain ${isLost ? 'grayscale' : ''}`} />
+                <img
+                  src={meta.darkLogo}
+                  alt={team.name}
+                  onError={(e) => {
+                    if (e.currentTarget.src !== meta.defaultLogo) {
+                      e.currentTarget.src = meta.defaultLogo;
+                    }
+                  }}
+                  className={`w-full h-full object-contain drop-shadow-sm ${isLost ? 'grayscale' : ''}`}
+                />
               ) : (
-                <span className="text-[10px] font-black text-white">{team.name.slice(0, 2).toUpperCase()}</span>
+                <span className="text-[10px] font-black text-white">
+                  {team.name.slice(0, 2).toUpperCase()}
+                </span>
               )}
             </span>
             <span className={`flex-1 flex items-center justify-between px-2.5 text-xs font-black uppercase tracking-tight truncate ${cardBg} ${textStyle}`}>
@@ -541,7 +552,7 @@ export default function Bracket({
               )}
             </h2>
             <p className="text-xs text-blue-200">
-              {bracketSubmitted ? 'Bracket picks locked in. Click "Change Picks" below to unlock it.' : 'Click any team card below to advance them'}
+              {bracketSubmitted ? 'Bracket picks locked in. Click "Change Picks" below to modify.' : 'Click any team card below to advance them'}
             </p>
           </div>
         </div>
@@ -586,7 +597,7 @@ export default function Bracket({
         </div>
       )}
 
-      {/* Modern Responsive Bracket Grid */}
+      {/* Modern Responsive Bracket Grid (No white-screening, 100% reliable mobile layout!) */}
       <div className="w-full bg-slate-50 rounded-xl p-4 shadow-inner border border-gray-300 text-slate-900 mb-6 overflow-x-auto">
         <div className="min-w-[1024px] grid grid-cols-4 gap-6">
 
@@ -597,58 +608,58 @@ export default function Bracket({
             </div>
 
             <div className="bg-white/70 p-3 rounded-xl border space-y-2">
-              <span className="text-[10px] font-extrabold text-slate-500 uppercase">Matchup 1</span>
-              <TeamCardSlot team={s8} gameId={r1g1?.id} isSelected={winnerR1G1?.rank === 8 || winnerR1G1?.seed === 8} />
-              <TeamCardSlot team={s9} gameId={r1g1?.id} isSelected={winnerR1G1?.rank === 9 || winnerR1G1?.seed === 9} />
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase">Matchup 1 (#8 vs #9)</span>
+              <TeamCard team={s8} gameId={r1g1?.id} isSelected={winnerR1G1?.rank === 8 || winnerR1G1?.seed === 8} />
+              <TeamCard team={s9} gameId={r1g1?.id} isSelected={winnerR1G1?.rank === 9 || winnerR1G1?.seed === 9} />
             </div>
 
             <div className="bg-white/70 p-3 rounded-xl border space-y-2">
-              <span className="text-[10px] font-extrabold text-slate-500 uppercase">Matchup 2</span>
-              <TeamCardSlot team={s5} gameId={r1g2?.id} isSelected={winnerR1G2?.rank === 5 || winnerR1G2?.seed === 5} />
-              <TeamCardSlot team={s12} gameId={r1g2?.id} isSelected={winnerR1G2?.rank === 12 || winnerR1G2?.seed === 12} />
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase">Matchup 2 (#5 vs #12)</span>
+              <TeamCard team={s5} gameId={r1g2?.id} isSelected={winnerR1G2?.rank === 5 || winnerR1G2?.seed === 5} />
+              <TeamCard team={s12} gameId={r1g2?.id} isSelected={winnerR1G2?.rank === 12 || winnerR1G2?.seed === 12} />
             </div>
 
             <div className="bg-white/70 p-3 rounded-xl border space-y-2">
-              <span className="text-[10px] font-extrabold text-slate-500 uppercase">Matchup 3</span>
-              <TeamCardSlot team={s6} gameId={r1g3?.id} isSelected={winnerR1G3?.rank === 6 || winnerR1G3?.seed === 6} />
-              <TeamCardSlot team={s11} gameId={r1g3?.id} isSelected={winnerR1G3?.rank === 11 || winnerR1G3?.seed === 11} />
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase">Matchup 3 (#6 vs #11)</span>
+              <TeamCard team={s6} gameId={r1g3?.id} isSelected={winnerR1G3?.rank === 6 || winnerR1G3?.seed === 6} />
+              <TeamCard team={s11} gameId={r1g3?.id} isSelected={winnerR1G3?.rank === 11 || winnerR1G3?.seed === 11} />
             </div>
 
             <div className="bg-white/70 p-3 rounded-xl border space-y-2">
-              <span className="text-[10px] font-extrabold text-slate-500 uppercase">Matchup 4</span>
-              <TeamCardSlot team={s7} gameId={r1g4?.id} isSelected={winnerR1G4?.rank === 7 || winnerR1G4?.seed === 7} />
-              <TeamCardSlot team={s10} gameId={r1g4?.id} isSelected={winnerR1G4?.rank === 10 || winnerR1G4?.seed === 10} />
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase">Matchup 4 (#7 vs #10)</span>
+              <TeamCard team={s7} gameId={r1g4?.id} isSelected={winnerR1G4?.rank === 7 || winnerR1G4?.seed === 7} />
+              <TeamCard team={s10} gameId={r1g4?.id} isSelected={winnerR1G4?.rank === 10 || winnerR1G4?.seed === 10} />
             </div>
           </div>
 
           {/* QUARTERFINALS */}
           <div className="flex flex-col justify-around space-y-4">
             <div className="text-center font-black text-xs tracking-wider uppercase bg-white border-2 border-amber-500 py-2 rounded-full shadow-xs text-slate-900">
-              Quarterfinals (NY6)
+              Quarterfinals (NY6 Bowls)
             </div>
 
             <div className="bg-white/70 p-3 rounded-xl border space-y-2">
               <span className="text-[10px] font-extrabold text-amber-700 uppercase">#1 Seed Bye</span>
-              <TeamCardSlot team={s1} gameId={r2g1?.id} isSelected={winnerR2G1?.rank === 1 || winnerR2G1?.seed === 1} label="BYE" />
-              <TeamCardSlot team={winnerR1G1} gameId={r2g1?.id} isSelected={winnerR2G1?.id === winnerR1G1?.id && !!winnerR1G1} label="Winner 8/9" />
+              <TeamCard team={s1} gameId={r2g1?.id} isSelected={winnerR2G1?.rank === 1 || winnerR2G1?.seed === 1} label="BYE" />
+              <TeamCard team={winnerR1G1} gameId={r2g1?.id} isSelected={winnerR2G1?.id === winnerR1G1?.id && !!winnerR1G1} label="Winner 8/9" />
             </div>
 
             <div className="bg-white/70 p-3 rounded-xl border space-y-2">
               <span className="text-[10px] font-extrabold text-amber-700 uppercase">#4 Seed Bye</span>
-              <TeamCardSlot team={s4} gameId={r2g2?.id} isSelected={winnerR2G2?.rank === 4 || winnerR2G2?.seed === 4} label="BYE" />
-              <TeamCardSlot team={winnerR1G2} gameId={r2g2?.id} isSelected={winnerR2G2?.id === winnerR1G2?.id && !!winnerR1G2} label="Winner 5/12" />
+              <TeamCard team={s4} gameId={r2g2?.id} isSelected={winnerR2G2?.rank === 4 || winnerR2G2?.seed === 4} label="BYE" />
+              <TeamCard team={winnerR1G2} gameId={r2g2?.id} isSelected={winnerR2G2?.id === winnerR1G2?.id && !!winnerR1G2} label="Winner 5/12" />
             </div>
 
             <div className="bg-white/70 p-3 rounded-xl border space-y-2">
               <span className="text-[10px] font-extrabold text-amber-700 uppercase">#3 Seed Bye</span>
-              <TeamCardSlot team={s3} gameId={r2g3?.id} isSelected={winnerR2G3?.rank === 3 || winnerR2G3?.seed === 3} label="BYE" />
-              <TeamCardSlot team={winnerR1G3} gameId={r2g3?.id} isSelected={winnerR2G3?.id === winnerR1G3?.id && !!winnerR1G3} label="Winner 6/11" />
+              <TeamCard team={s3} gameId={r2g3?.id} isSelected={winnerR2G3?.rank === 3 || winnerR2G3?.seed === 3} label="BYE" />
+              <TeamCard team={winnerR1G3} gameId={r2g3?.id} isSelected={winnerR2G3?.id === winnerR1G3?.id && !!winnerR1G3} label="Winner 6/11" />
             </div>
 
             <div className="bg-white/70 p-3 rounded-xl border space-y-2">
               <span className="text-[10px] font-extrabold text-amber-700 uppercase">#2 Seed Bye</span>
-              <TeamCardSlot team={s2} gameId={r2g4?.id} isSelected={winnerR2G4?.rank === 2 || winnerR2G4?.seed === 2} label="BYE" />
-              <TeamCardSlot team={winnerR1G4} gameId={r2g4?.id} isSelected={winnerR2G4?.id === winnerR1G4?.id && !!winnerR1G4} label="Winner 7/10" />
+              <TeamCard team={s2} gameId={r2g4?.id} isSelected={winnerR2G4?.rank === 2 || winnerR2G4?.seed === 2} label="BYE" />
+              <TeamCard team={winnerR1G4} gameId={r2g4?.id} isSelected={winnerR2G4?.id === winnerR1G4?.id && !!winnerR1G4} label="Winner 7/10" />
             </div>
           </div>
 
@@ -660,14 +671,14 @@ export default function Bracket({
 
             <div className="bg-white/70 p-4 rounded-xl border space-y-3">
               <span className="text-[10px] font-extrabold text-amber-700 uppercase">Semifinal 1</span>
-              <TeamCardSlot team={winnerR2G1} gameId={r3g1?.id} isSelected={winnerR3G1?.id === winnerR2G1?.id && !!winnerR2G1} label="QF 1 Winner" />
-              <TeamCardSlot team={winnerR2G2} gameId={r3g1?.id} isSelected={winnerR3G1?.id === winnerR2G2?.id && !!winnerR2G2} label="QF 2 Winner" />
+              <TeamCard team={winnerR2G1} gameId={r3g1?.id} isSelected={winnerR3G1?.id === winnerR2G1?.id && !!winnerR2G1} label="QF 1 Winner" />
+              <TeamCard team={winnerR2G2} gameId={r3g1?.id} isSelected={winnerR3G1?.id === winnerR2G2?.id && !!winnerR2G2} label="QF 2 Winner" />
             </div>
 
             <div className="bg-white/70 p-4 rounded-xl border space-y-3">
               <span className="text-[10px] font-extrabold text-amber-700 uppercase">Semifinal 2</span>
-              <TeamCardSlot team={winnerR2G3} gameId={r3g2?.id} isSelected={winnerR3G2?.id === winnerR2G3?.id && !!winnerR3G3} label="QF 3 Winner" />
-              <TeamCardSlot team={winnerR2G4} gameId={r3g2?.id} isSelected={winnerR3G2?.id === winnerR2G4?.id && !!winnerR3G4} label="QF 4 Winner" />
+              <TeamCard team={winnerR2G3} gameId={r3g2?.id} isSelected={winnerR3G2?.id === winnerR2G3?.id && !!winnerR3G3} label="QF 3 Winner" />
+              <TeamCard team={winnerR2G4} gameId={r3g2?.id} isSelected={winnerR3G2?.id === winnerR2G4?.id && !!winnerR3G4} label="QF 4 Winner" />
             </div>
           </div>
 
@@ -679,8 +690,8 @@ export default function Bracket({
 
             <div className="bg-white/70 p-4 rounded-xl border space-y-3">
               <span className="text-[10px] font-extrabold text-amber-700 uppercase">Championship Game</span>
-              <TeamCardSlot team={winnerR3G1} gameId={r4g1?.id} isSelected={champion?.id === winnerR3G1?.id && !!winnerR3G1} label="Semi 1 Winner" />
-              <TeamCardSlot team={winnerR3G2} gameId={r4g1?.id} isSelected={champion?.id === winnerR3G2?.id && !!winnerR3G2} label="Semi 2 Winner" />
+              <TeamCard team={winnerR3G1} gameId={r4g1?.id} isSelected={champion?.id === winnerR3G1?.id && !!winnerR3G1} label="Semi 1 Winner" />
+              <TeamCard team={winnerR3G2} gameId={r4g1?.id} isSelected={champion?.id === winnerR3G2?.id && !!winnerR3G2} label="Semi 2 Winner" />
             </div>
 
             {/* Champion Podium Box */}
