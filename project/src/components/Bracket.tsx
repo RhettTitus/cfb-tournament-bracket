@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase, Game, Team } from '../lib/supabase';
-import { Check, X, Lock, CheckCircle, Info, Printer, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
+import { Check, X, Lock, CheckCircle, Info, Printer } from 'lucide-react';
 
 interface BracketProps {
   isLocked: boolean;
@@ -158,7 +158,6 @@ export default function Bracket({
   const [bracketSubmitted, setBracketSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [zoomScale, setZoomScale] = useState(1);
 
   useEffect(() => {
     loadBracketData();
@@ -413,21 +412,12 @@ export default function Bracket({
 
   const champion = getPickedTeamForGame(r4g1?.id);
 
-  const slotW = 190;
-  const slotH = 34;
-  const colX = [25, 255, 485, 715];
-  const champX = 945;
-
-  const HtmlTeamCard = ({
-    x,
-    y,
+  const TeamCard = ({
     team,
     gameId,
     isSelected,
     label,
   }: {
-    x: number;
-    y: number;
     team: Team | null;
     gameId?: string;
     isSelected?: boolean;
@@ -467,97 +457,47 @@ export default function Bracket({
     }
 
     return (
-      <>
+      <div className={`flex flex-col ${opacity} my-1`}>
         {label && (
-          <div
-            style={{ left: `${x}px`, top: `${y - slotH / 2 - 15}px` }}
-            className="absolute text-[9px] font-extrabold text-slate-500 tracking-wider uppercase leading-none select-none pointer-events-none"
-          >
+          <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider mb-0.5">
             {label}
+          </span>
+        )}
+        {team ? (
+          <button
+            type="button"
+            onClick={() => gameId && handleTeamSelection(gameId, team.id)}
+            disabled={isClickDisabled}
+            className={`w-full h-10 flex items-stretch overflow-hidden rounded border-2 transition-colors select-none ${cardBorder} ${isClickDisabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+          >
+            <span className={`w-8 flex-shrink-0 font-black text-xs flex items-center justify-center ${isLost ? 'bg-red-900 text-red-200' : isWon ? 'bg-emerald-400 text-slate-950' : 'bg-amber-400 text-slate-950'}`}>
+              {team.rank || team.seed}
+            </span>
+            <span className="w-9 flex-shrink-0 flex items-center justify-center p-1" style={{ backgroundColor: meta?.color || '#334155' }}>
+              {meta ? (
+                <img src={meta.darkLogo} alt={team.name} className={`w-full h-full object-contain ${isLost ? 'grayscale' : ''}`} />
+              ) : (
+                <span className="text-[10px] font-black text-white">{team.name.slice(0, 2).toUpperCase()}</span>
+              )}
+            </span>
+            <span className={`flex-1 flex items-center justify-between px-2.5 text-xs font-black uppercase tracking-tight truncate ${cardBg} ${textStyle}`}>
+              <span className="truncate">{team.name}</span>
+              {isWon && <Check className="w-3.5 h-3.5 text-emerald-400 ml-1 flex-shrink-0" />}
+              {isLost && <X className="w-3.5 h-3.5 text-red-400 ml-1 flex-shrink-0" />}
+              {isUserPick && !isWon && !isLost && <Check className="w-3.5 h-3.5 text-amber-400 ml-1 flex-shrink-0" />}
+            </span>
+          </button>
+        ) : (
+          <div className="w-full h-10 flex items-center px-3 rounded bg-slate-100 border-2 border-slate-300 text-xs text-slate-400 font-semibold italic select-none">
+            TBD
           </div>
         )}
-        <div
-          style={{ left: `${x}px`, top: `${y - slotH / 2}px`, width: `${slotW}px`, height: `${slotH}px` }}
-          className={`absolute ${opacity}`}
-        >
-          {team ? (
-            <button
-              type="button"
-              onClick={() => gameId && handleTeamSelection(gameId, team.id)}
-              disabled={isClickDisabled}
-              className={`w-full h-full flex items-stretch overflow-hidden rounded border-2 transition-colors select-none ${cardBorder} ${isClickDisabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
-            >
-              {/* Seed Badge */}
-              <span
-                className={`w-7 flex-shrink-0 font-black text-xs flex items-center justify-center ${
-                  isLost ? 'bg-red-900 text-red-200' : isWon ? 'bg-emerald-400 text-slate-950' : 'bg-amber-400 text-slate-950'
-                }`}
-              >
-                {team.rank || team.seed}
-              </span>
-
-              {/* Team Color & Logo */}
-              <span
-                className="w-8 flex-shrink-0 flex items-center justify-center p-1"
-                style={{ backgroundColor: meta?.color || '#334155' }}
-              >
-                {meta ? (
-                  <img
-                    src={meta.darkLogo}
-                    alt={team.name}
-                    onError={(e) => {
-                      if (e.currentTarget.src !== meta.defaultLogo) {
-                        e.currentTarget.src = meta.defaultLogo;
-                      }
-                    }}
-                    className={`w-full h-full object-contain drop-shadow-sm ${isLost ? 'grayscale' : ''}`}
-                  />
-                ) : (
-                  <span className="text-[10px] font-black text-white">
-                    {team.name.slice(0, 2).toUpperCase()}
-                  </span>
-                )}
-              </span>
-
-              {/* Name Bar */}
-              <span className={`flex-1 flex items-center justify-between px-2 text-[11.5px] font-black uppercase tracking-tight truncate ${cardBg} ${textStyle}`}>
-                <span className="truncate">{team.name}</span>
-                {isWon && <Check className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0 ml-1 print:hidden" />}
-                {isLost && <X className="w-3.5 h-3.5 text-red-400 flex-shrink-0 ml-1 print:hidden" />}
-                {isUserPick && !isWon && !isLost && (
-                  <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 ml-1 print:hidden" />
-                )}
-              </span>
-            </button>
-          ) : (
-            <div className="w-full h-full flex items-center px-3 rounded bg-slate-100 border-2 border-slate-300 text-xs text-slate-400 font-semibold italic select-none">
-              TBD
-            </div>
-          )}
-        </div>
-      </>
-    );
-  };
-
-  const renderConnector = (x1: number, y1: number, y2: number) => {
-    const startX = x1 + slotW;
-    const nextX = x1 + slotW + 40;
-    const connectorX = startX + 20;
-    const midY = (y1 + y2) / 2;
-    const r = 10;
-    return (
-      <path
-        d={`M ${startX} ${y1} H ${connectorX - r} Q ${connectorX} ${y1} ${connectorX} ${y1 + r} V ${midY - r} Q ${connectorX} ${midY} ${connectorX + r} ${midY} H ${nextX} M ${startX} ${y2} H ${connectorX - r} Q ${connectorX} ${y2} ${connectorX} ${y2 - r} V ${midY + r} Q ${connectorX} ${midY} ${connectorX + r} ${midY} H ${nextX}`}
-        fill="none"
-        stroke="#334155"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-      />
+      </div>
     );
   };
 
   const champMeta = champion ? getTeamMeta(champion.name, espnDir) : null;
-  const champStatus: PickStatus = champion ? getPickStatus(champGame, champion.id, eliminatedTeamIds) : 'none';
+  const champStatus: PickStatus = champion ? getPickStatus(r4g1, champion.id, eliminatedTeamIds) : 'none';
   const isChampWon = champStatus === 'won';
   const isChampLost = champStatus === 'lost';
 
@@ -582,10 +522,6 @@ export default function Bracket({
             print-color-adjust: exact;
           }
           header, nav, footer { display: none !important; }
-          .cfp-print-canvas {
-            zoom: 0.74 !important;
-            margin: 0 auto !important;
-          }
         `}
       </style>
 
@@ -605,7 +541,7 @@ export default function Bracket({
               )}
             </h2>
             <p className="text-xs text-blue-200">
-              {bracketSubmitted ? 'Bracket picks locked in. Click "Change Picks" below to modify.' : 'Click any team card on the tree below to advance them'}
+              {bracketSubmitted ? 'Bracket picks locked in. Click "Change Picks" below to unlock it.' : 'Click any team card below to advance them'}
             </p>
           </div>
         </div>
@@ -650,205 +586,126 @@ export default function Bracket({
         </div>
       )}
 
-      {/* Helpful Mobile Zoom & Swipe Controls */}
-      <div className="flex items-center justify-between bg-amber-950/60 border border-amber-500/30 rounded-lg py-1.5 px-3 mb-2 print:hidden">
-        <span className="text-[11px] font-bold text-amber-300">
-          🔍 Zoom / Swipe to view bracket:
-        </span>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setZoomScale((prev) => Math.max(0.6, prev - 0.15))}
-            className="px-2 py-0.5 bg-amber-500 text-slate-950 font-black rounded text-xs cursor-pointer hover:bg-amber-400"
-            title="Zoom Out"
-          >
-            <ZoomOut className="w-3.5 h-3.5 inline" />
-          </button>
-          <span className="text-xs font-mono font-bold text-amber-300 w-11 text-center">
-            {Math.round(zoomScale * 100)}%
-          </span>
-          <button
-            type="button"
-            onClick={() => setZoomScale((prev) => Math.min(1.4, prev + 0.15))}
-            className="px-2 py-0.5 bg-amber-500 text-slate-950 font-black rounded text-xs cursor-pointer hover:bg-amber-400"
-            title="Zoom In"
-          >
-            <ZoomIn className="w-3.5 h-3.5 inline" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setZoomScale(1)}
-            className="px-2 py-0.5 bg-slate-800 text-slate-200 font-bold rounded text-xs cursor-pointer hover:bg-slate-700 ml-1"
-            title="Reset Zoom"
-          >
-            <RotateCcw className="w-3.5 h-3.5 inline" />
-          </button>
-        </div>
-      </div>
+      {/* Modern Responsive Bracket Grid */}
+      <div className="w-full bg-slate-50 rounded-xl p-4 shadow-inner border border-gray-300 text-slate-900 mb-6 overflow-x-auto">
+        <div className="min-w-[1024px] grid grid-cols-4 gap-6">
 
-      {/* Pure HTML + SVG Overlay Canvas (Zero white-screening!) */}
-      <div className="w-full bg-slate-50 rounded-xl p-2 sm:p-4 shadow-inner border border-gray-300 text-slate-900 mb-6 print:bg-white print:border-none print:shadow-none print:p-0 print:m-0">
-        <div className="w-full overflow-x-auto touch-pan-x pb-2 print:overflow-visible">
-          <div
-            style={{ transform: `scale(${zoomScale})`, transformOrigin: 'top left', transition: 'transform 0.15s ease-out' }}
-            className="cfp-print-canvas relative w-[1160px] h-[930px] mx-auto select-none"
-          >
+          {/* ROUND 1 */}
+          <div className="flex flex-col space-y-4">
+            <div className="text-center font-black text-xs tracking-wider uppercase bg-white border-2 border-amber-500 py-2 rounded-full shadow-xs text-slate-900">
+              First Round (Campus)
+            </div>
 
-            {/* Pure SVG Connector Lines Layer */}
-            <svg
-              width={1160}
-              height={930}
-              viewBox="0 0 1160 930"
-              className="absolute inset-0 pointer-events-none"
-            >
-              {renderConnector(colX[0], 170, 250)}
-              {renderConnector(colX[1], 130, 210)}
-              {renderConnector(colX[0], 370, 450)}
-              {renderConnector(colX[1], 330, 410)}
-              {renderConnector(colX[2], 170, 370)}
+            <div className="bg-white/70 p-3 rounded-xl border space-y-2">
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase">Matchup 1</span>
+              <TeamCardSlot team={s8} gameId={r1g1?.id} isSelected={winnerR1G1?.rank === 8 || winnerR1G1?.seed === 8} />
+              <TeamCardSlot team={s9} gameId={r1g1?.id} isSelected={winnerR1G1?.rank === 9 || winnerR1G1?.seed === 9} />
+            </div>
 
-              {renderConnector(colX[0], 610, 690)}
-              {renderConnector(colX[1], 570, 650)}
-              {renderConnector(colX[0], 810, 890)}
-              {renderConnector(colX[1], 770, 850)}
-              {renderConnector(colX[2], 610, 810)}
+            <div className="bg-white/70 p-3 rounded-xl border space-y-2">
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase">Matchup 2</span>
+              <TeamCardSlot team={s5} gameId={r1g2?.id} isSelected={winnerR1G2?.rank === 5 || winnerR1G2?.seed === 5} />
+              <TeamCardSlot team={s12} gameId={r1g2?.id} isSelected={winnerR1G2?.rank === 12 || winnerR1G2?.seed === 12} />
+            </div>
 
-              {renderConnector(colX[3], 270, 710)}
-            </svg>
+            <div className="bg-white/70 p-3 rounded-xl border space-y-2">
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase">Matchup 3</span>
+              <TeamCardSlot team={s6} gameId={r1g3?.id} isSelected={winnerR1G3?.rank === 6 || winnerR1G3?.seed === 6} />
+              <TeamCardSlot team={s11} gameId={r1g3?.id} isSelected={winnerR1G3?.rank === 11 || winnerR1G3?.seed === 11} />
+            </div>
 
-            {/* Column Header Pills */}
-            {['FIRST ROUND (CAMPUS)', 'QUARTERFINALS', 'SEMIFINALS', 'CHAMPIONSHIP'].map((title, idx) => (
-              <div
-                key={idx}
-                style={{ left: `${colX[idx]}px`, top: '16px', width: `${slotW}px`, height: '32px' }}
-                className="absolute flex items-center justify-center rounded-full bg-white border-2 border-amber-500 text-slate-900 font-black text-[11px] tracking-wide shadow-xs"
-              >
-                {title}
+            <div className="bg-white/70 p-3 rounded-xl border space-y-2">
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase">Matchup 4</span>
+              <TeamCardSlot team={s7} gameId={r1g4?.id} isSelected={winnerR1G4?.rank === 7 || winnerR1G4?.seed === 7} />
+              <TeamCardSlot team={s10} gameId={r1g4?.id} isSelected={winnerR1G4?.rank === 10 || winnerR1G4?.seed === 10} />
+            </div>
+          </div>
+
+          {/* QUARTERFINALS */}
+          <div className="flex flex-col justify-around space-y-4">
+            <div className="text-center font-black text-xs tracking-wider uppercase bg-white border-2 border-amber-500 py-2 rounded-full shadow-xs text-slate-900">
+              Quarterfinals (NY6)
+            </div>
+
+            <div className="bg-white/70 p-3 rounded-xl border space-y-2">
+              <span className="text-[10px] font-extrabold text-amber-700 uppercase">#1 Seed Bye</span>
+              <TeamCardSlot team={s1} gameId={r2g1?.id} isSelected={winnerR2G1?.rank === 1 || winnerR2G1?.seed === 1} label="BYE" />
+              <TeamCardSlot team={winnerR1G1} gameId={r2g1?.id} isSelected={winnerR2G1?.id === winnerR1G1?.id && !!winnerR1G1} label="Winner 8/9" />
+            </div>
+
+            <div className="bg-white/70 p-3 rounded-xl border space-y-2">
+              <span className="text-[10px] font-extrabold text-amber-700 uppercase">#4 Seed Bye</span>
+              <TeamCardSlot team={s4} gameId={r2g2?.id} isSelected={winnerR2G2?.rank === 4 || winnerR2G2?.seed === 4} label="BYE" />
+              <TeamCardSlot team={winnerR1G2} gameId={r2g2?.id} isSelected={winnerR2G2?.id === winnerR1G2?.id && !!winnerR1G2} label="Winner 5/12" />
+            </div>
+
+            <div className="bg-white/70 p-3 rounded-xl border space-y-2">
+              <span className="text-[10px] font-extrabold text-amber-700 uppercase">#3 Seed Bye</span>
+              <TeamCardSlot team={s3} gameId={r2g3?.id} isSelected={winnerR2G3?.rank === 3 || winnerR2G3?.seed === 3} label="BYE" />
+              <TeamCardSlot team={winnerR1G3} gameId={r2g3?.id} isSelected={winnerR2G3?.id === winnerR1G3?.id && !!winnerR1G3} label="Winner 6/11" />
+            </div>
+
+            <div className="bg-white/70 p-3 rounded-xl border space-y-2">
+              <span className="text-[10px] font-extrabold text-amber-700 uppercase">#2 Seed Bye</span>
+              <TeamCardSlot team={s2} gameId={r2g4?.id} isSelected={winnerR2G4?.rank === 2 || winnerR2G4?.seed === 2} label="BYE" />
+              <TeamCardSlot team={winnerR1G4} gameId={r2g4?.id} isSelected={winnerR2G4?.id === winnerR1G4?.id && !!winnerR1G4} label="Winner 7/10" />
+            </div>
+          </div>
+
+          {/* SEMIFINALS */}
+          <div className="flex flex-col justify-around space-y-8">
+            <div className="text-center font-black text-xs tracking-wider uppercase bg-white border-2 border-amber-500 py-2 rounded-full shadow-xs text-slate-900">
+              Semifinals
+            </div>
+
+            <div className="bg-white/70 p-4 rounded-xl border space-y-3">
+              <span className="text-[10px] font-extrabold text-amber-700 uppercase">Semifinal 1</span>
+              <TeamCardSlot team={winnerR2G1} gameId={r3g1?.id} isSelected={winnerR3G1?.id === winnerR2G1?.id && !!winnerR2G1} label="QF 1 Winner" />
+              <TeamCardSlot team={winnerR2G2} gameId={r3g1?.id} isSelected={winnerR3G1?.id === winnerR2G2?.id && !!winnerR2G2} label="QF 2 Winner" />
+            </div>
+
+            <div className="bg-white/70 p-4 rounded-xl border space-y-3">
+              <span className="text-[10px] font-extrabold text-amber-700 uppercase">Semifinal 2</span>
+              <TeamCardSlot team={winnerR2G3} gameId={r3g2?.id} isSelected={winnerR3G2?.id === winnerR2G3?.id && !!winnerR3G3} label="QF 3 Winner" />
+              <TeamCardSlot team={winnerR2G4} gameId={r3g2?.id} isSelected={winnerR3G2?.id === winnerR2G4?.id && !!winnerR3G4} label="QF 4 Winner" />
+            </div>
+          </div>
+
+          {/* CHAMPIONSHIP */}
+          <div className="flex flex-col justify-center space-y-6">
+            <div className="text-center font-black text-xs tracking-wider uppercase bg-white border-2 border-amber-500 py-2 rounded-full shadow-xs text-slate-900">
+              National Championship
+            </div>
+
+            <div className="bg-white/70 p-4 rounded-xl border space-y-3">
+              <span className="text-[10px] font-extrabold text-amber-700 uppercase">Championship Game</span>
+              <TeamCardSlot team={winnerR3G1} gameId={r4g1?.id} isSelected={champion?.id === winnerR3G1?.id && !!winnerR3G1} label="Semi 1 Winner" />
+              <TeamCardSlot team={winnerR3G2} gameId={r4g1?.id} isSelected={champion?.id === winnerR3G2?.id && !!winnerR3G2} label="Semi 2 Winner" />
+            </div>
+
+            {/* Champion Podium Box */}
+            <div className="p-4 bg-gradient-to-b from-amber-500/20 to-slate-900 border-2 border-amber-400 rounded-xl text-center shadow-lg">
+              <div className="text-xs font-black text-amber-400 uppercase tracking-widest mb-1">
+                {isChampLost ? '✕ Champion Eliminated' : isChampWon ? '🏆 National Champion!' : '🏆 National Champion'}
               </div>
-            ))}
-
-            {/* TOP HALF: Matchup 1 (#8 vs #9 -> Winner plays #1) */}
-            <HtmlTeamCard x={colX[0]} y={170} team={s8} gameId={r1g1?.id} isSelected={winnerR1G1?.rank === 8 || winnerR1G1?.seed === 8} />
-            <HtmlTeamCard x={colX[0]} y={250} team={s9} gameId={r1g1?.id} isSelected={winnerR1G1?.rank === 9 || winnerR1G1?.seed === 9} />
-
-            <HtmlTeamCard x={colX[1]} y={130} team={s1} gameId={r2g1?.id} isSelected={winnerR2G1?.rank === 1 || winnerR2G1?.seed === 1} label="BYE" />
-            <HtmlTeamCard x={colX[1]} y={210} team={winnerR1G1} gameId={r2g1?.id} isSelected={winnerR2G1?.id === winnerR1G1?.id && !!winnerR1G1} />
-
-            {/* TOP HALF: Matchup 2 (#5 vs #12 -> Winner plays #4) */}
-            <HtmlTeamCard x={colX[0]} y={370} team={s5} gameId={r1g2?.id} isSelected={winnerR1G2?.rank === 5 || winnerR1G2?.seed === 5} />
-            <HtmlTeamCard x={colX[0]} y={450} team={s12} gameId={r1g2?.id} isSelected={winnerR1G2?.rank === 12 || winnerR1G2?.seed === 12} />
-
-            <HtmlTeamCard x={colX[1]} y={330} team={s4} gameId={r2g2?.id} isSelected={winnerR2G2?.rank === 4 || winnerR2G2?.seed === 4} label="BYE" />
-            <HtmlTeamCard x={colX[1]} y={410} team={winnerR1G2} gameId={r2g2?.id} isSelected={winnerR2G2?.id === winnerR1G2?.id && !!winnerR1G2} />
-
-            {/* SEMIFINAL 1 */}
-            <HtmlTeamCard x={colX[2]} y={170} team={winnerR2G1} gameId={r3g1?.id} isSelected={winnerR3G1?.id === winnerR2G1?.id && !!winnerR2G1} />
-            <HtmlTeamCard x={colX[2]} y={370} team={winnerR2G2} gameId={r3g1?.id} isSelected={winnerR3G1?.id === winnerR2G2?.id && !!winnerR3G2} />
-
-            {/* BOTTOM HALF: Matchup 3 (#6 vs #11 -> Winner plays #3) */}
-            <HtmlTeamCard x={colX[0]} y={610} team={s6} gameId={r1g3?.id} isSelected={winnerR1G3?.rank === 6 || winnerR1G3?.seed === 6} />
-            <HtmlTeamCard x={colX[0]} y={690} team={s11} gameId={r1g3?.id} isSelected={winnerR1G3?.rank === 11 || winnerR1G3?.seed === 11} />
-
-            <HtmlTeamCard x={colX[1]} y={570} team={s3} gameId={r2g3?.id} isSelected={winnerR2G3?.rank === 3 || winnerR2G3?.seed === 3} label="BYE" />
-            <HtmlTeamCard x={colX[1]} y={650} team={winnerR1G3} gameId={r2g3?.id} isSelected={winnerR2G3?.id === winnerR1G3?.id && !!winnerR1G3} />
-
-            {/* BOTTOM HALF: Matchup 4 (#7 vs #10 -> Winner plays #2) */}
-            <HtmlTeamCard x={colX[0]} y={810} team={s7} gameId={r1g4?.id} isSelected={winnerR1G4?.rank === 7 || winnerR1G4?.seed === 7} />
-            <HtmlTeamCard x={colX[0]} y={890} team={s10} gameId={r1g4?.id} isSelected={winnerR1G4?.rank === 10 || winnerR1G4?.seed === 10} />
-
-            <HtmlTeamCard x={colX[1]} y={770} team={s2} gameId={r2g4?.id} isSelected={winnerR2G4?.rank === 2 || winnerR2G4?.seed === 2} label="BYE" />
-            <HtmlTeamCard x={colX[1]} y={850} team={winnerR1G4} gameId={r2g4?.id} isSelected={winnerR2G4?.id === winnerR1G4?.id && !!winnerR1G4} />
-
-            {/* SEMIFINAL 2 */}
-            <HtmlTeamCard x={colX[2]} y={610} team={winnerR2G3} gameId={r3g2?.id} isSelected={winnerR3G2?.id === winnerR2G3?.id && !!winnerR3G2} />
-            <HtmlTeamCard x={colX[2]} y={810} team={winnerR2G4} gameId={r3g2?.id} isSelected={winnerR3G2?.id === winnerR2G4?.id && !!winnerR2G4} />
-
-            {/* NATIONAL CHAMPIONSHIP GAME */}
-            <HtmlTeamCard x={colX[3]} y={270} team={winnerR3G1} gameId={r4g1?.id} isSelected={champion?.id === winnerR3G1?.id && !!winnerR3G1} />
-            <HtmlTeamCard x={colX[3]} y={710} team={winnerR3G2} gameId={r4g1?.id} isSelected={champion?.id === winnerR3G2?.id && !!winnerR3G2} />
-
-            {/* CENTER BRANDING */}
-            <div
-              style={{ left: `${colX[3]}px`, top: '470px', width: `${slotW}px` }}
-              className="absolute text-center pointer-events-none"
-            >
-              <div className="text-[13px] font-black text-slate-900 tracking-wider leading-tight">COLLEGE FOOTBALL</div>
-              <div className="text-[16px] font-black text-amber-600 tracking-wider leading-tight">PLAYOFF FINAL</div>
-            </div>
-
-            {/* NATIONAL CHAMPION PODIUM */}
-            <div
-              style={{ left: `${champX}px`, top: '446px', width: `${slotW}px` }}
-              className={`absolute text-center text-[13px] font-black tracking-wider pointer-events-none ${
-                isChampLost ? 'text-red-500' : isChampWon ? 'text-emerald-500' : 'text-amber-600'
-              }`}
-            >
-              {isChampLost ? '✕ CHAMPION ELIMINATED' : isChampWon ? '🏆 NATIONAL CHAMPION!' : '🏆 NATIONAL CHAMPION'}
-            </div>
-            <div
-              style={{ left: `${champX}px`, top: '468px', width: `${slotW}px`, height: '44px' }}
-              className={`absolute ${isChampLost ? 'opacity-80' : ''}`}
-            >
               {champion ? (
-                <div
-                  className={`w-full h-full flex items-stretch overflow-hidden rounded-lg border-2 shadow-lg ${
-                    isChampLost
-                      ? 'border-red-500 ring-1 ring-red-500/50 bg-slate-950'
-                      : isChampWon
-                      ? 'border-emerald-500 ring-2 ring-emerald-500/60 bg-slate-950'
-                      : 'border-amber-400 bg-slate-950'
-                  }`}
-                >
-                  <span
-                    className={`w-8 flex-shrink-0 font-black text-sm flex items-center justify-center ${
-                      isChampLost ? 'bg-red-900 text-red-200' : isChampWon ? 'bg-emerald-400 text-slate-950' : 'bg-amber-400 text-slate-950'
-                    }`}
-                  >
+                <div className={`w-full h-12 flex items-stretch overflow-hidden rounded-lg border-2 shadow-lg ${isChampLost ? 'border-red-500 bg-slate-950' : isChampWon ? 'border-emerald-500 bg-slate-950' : 'border-amber-400 bg-slate-950'}`}>
+                  <span className={`w-9 font-black text-sm flex items-center justify-center ${isChampLost ? 'bg-red-900 text-red-200' : isChampWon ? 'bg-emerald-400 text-slate-950' : 'bg-amber-400 text-slate-950'}`}>
                     {champion.rank || champion.seed}
                   </span>
-                  <span
-                    className="w-10 flex-shrink-0 flex items-center justify-center p-1"
-                    style={{ backgroundColor: champMeta?.color || '#334155' }}
-                  >
-                    {champMeta ? (
-                      <img
-                        src={champMeta.darkLogo}
-                        alt={champion.name}
-                        onError={(e) => {
-                          if (e.currentTarget.src !== champMeta.defaultLogo) {
-                            e.currentTarget.src = champMeta.defaultLogo;
-                          }
-                        }}
-                        className={`w-full h-full object-contain ${isChampLost ? 'grayscale' : ''}`}
-                      />
-                    ) : (
-                      <span className="text-xs font-black text-white">
-                        {champion.name.slice(0, 2).toUpperCase()}
-                      </span>
-                    )}
+                  <span className="w-10 flex items-center justify-center p-1" style={{ backgroundColor: champMeta?.color || '#334155' }}>
+                    {champMeta ? <img src={champMeta.darkLogo} alt={champion.name} className="w-full h-full object-contain" /> : null}
                   </span>
-                  <span
-                    className={`flex-1 flex items-center px-2.5 text-xs font-black uppercase tracking-tight truncate ${
-                      isChampLost
-                        ? 'line-through decoration-red-500 decoration-2 text-red-300'
-                        : isChampWon
-                        ? 'text-emerald-300'
-                        : 'text-amber-300'
-                    }`}
-                  >
+                  <span className={`flex-1 flex items-center px-3 text-sm font-black uppercase truncate text-amber-300`}>
                     <span className="truncate">{champion.name}</span>
-                    {isChampWon && <Check className="w-4 h-4 text-emerald-400 ml-auto flex-shrink-0" />}
-                    {isChampLost && <X className="w-4 h-4 text-red-400 ml-auto flex-shrink-0" />}
                   </span>
                 </div>
               ) : (
-                <div className="w-full h-full flex items-center justify-center rounded-lg border-2 border-dashed border-amber-400 bg-amber-50 text-xs font-bold text-amber-700 italic select-none">
-                  Pick Champion
-                </div>
+                <div className="py-2 text-xs font-bold text-amber-200/70 italic">Pick your champion above</div>
               )}
             </div>
-
           </div>
+
         </div>
       </div>
 
