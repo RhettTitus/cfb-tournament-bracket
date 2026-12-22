@@ -532,7 +532,7 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
 
             {/* National Champion Comparison */}
             <div
-              style={{ left: `${champX}px`, top: '446px', width: `${slotW}px` }}
+              style={{ left: `${champX}px`, top: '432px', width: `${slotW}px` }}
               className="absolute text-center text-[13px] font-black text-amber-600 tracking-wider pointer-events-none"
             >
               🏆 CHAMPION PICK
