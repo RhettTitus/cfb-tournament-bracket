@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase, Game, Team } from '../lib/supabase';
-import { Check, Lock, CheckCircle, Info, Printer } from 'lucide-react';
+import { Check, X, Lock, CheckCircle, Info, Printer } from 'lucide-react';
 
 interface BracketProps {
   isLocked: boolean;
@@ -18,6 +18,8 @@ interface EspnTeamMeta {
   defaultLogo: string;
   darkLogo: string;
 }
+
+type PickStatus = 'won' | 'lost' | 'alive' | 'none';
 
 const normalizeName = (s: string) =>
   s
@@ -122,6 +124,21 @@ function getTeamMeta(teamName: string, dir: Record<string, EspnTeamMeta>): EspnT
 
   if (!base) return null;
   return overrideColor ? { ...base, color: overrideColor } : base;
+}
+
+function getPickStatus(
+  game: Game | undefined,
+  teamId: string | undefined,
+  eliminatedTeamIds: Set<string>
+): PickStatus {
+  if (!game || !teamId) return 'none';
+  if (game.winner_id) {
+    return game.winner_id === teamId ? 'won' : 'lost';
+  }
+  if (eliminatedTeamIds.has(teamId)) {
+    return 'lost';
+  }
+  return 'alive';
 }
 
 export default function Bracket({
@@ -350,6 +367,15 @@ export default function Bracket({
     );
   }
 
+  // Track all eliminated teams across completed games
+  const eliminatedTeamIds = new Set<string>();
+  games.forEach((g) => {
+    if (g.winner_id) {
+      if (g.team1_id && g.team1_id !== g.winner_id) eliminatedTeamIds.add(g.team1_id);
+      if (g.team2_id && g.team2_id !== g.winner_id) eliminatedTeamIds.add(g.team2_id);
+    }
+  });
+
   const r1g1 = getGameByRoundAndNumber(1, 1);
   const r1g2 = getGameByRoundAndNumber(1, 2);
   const r1g3 = getGameByRoundAndNumber(1, 3);
@@ -409,6 +435,36 @@ export default function Bracket({
   }) => {
     const isClickDisabled = (isLocked && !isAdmin) || bracketSubmitted || !gameId;
     const meta = team ? getTeamMeta(team.name, espnDir) : null;
+    const game = games.find((g) => g.id === gameId);
+    const status: PickStatus = team ? getPickStatus(game, team.id, eliminatedTeamIds) : 'none';
+
+    const isUserPick = Boolean(isSelected);
+    const isWon = isUserPick && status === 'won';
+    const isLost = isUserPick && status === 'lost';
+    const isOpponentLost = !isUserPick && status === 'lost';
+
+    let cardBorder = 'border-slate-700 hover:border-amber-400';
+    let cardBg = 'bg-slate-900';
+    let textStyle = 'text-white';
+    let opacity = '';
+
+    if (isWon) {
+      cardBorder = 'border-emerald-500 ring-1 ring-emerald-500/50';
+      textStyle = 'text-emerald-300';
+      cardBg = 'bg-slate-950';
+    } else if (isLost) {
+      cardBorder = 'border-red-500/90 ring-1 ring-red-500/40';
+      textStyle = 'line-through decoration-red-500 decoration-2 text-red-300';
+      cardBg = 'bg-slate-950';
+      opacity = 'opacity-80';
+    } else if (isUserPick) {
+      cardBorder = 'border-amber-400';
+      textStyle = 'text-amber-300';
+      cardBg = 'bg-slate-950';
+    } else if (isOpponentLost) {
+      opacity = 'opacity-40';
+      textStyle = 'line-through text-slate-500';
+    }
 
     return (
       <>
@@ -422,25 +478,25 @@ export default function Bracket({
         )}
         <div
           style={{ left: `${x}px`, top: `${y - slotH / 2}px`, width: `${slotW}px`, height: `${slotH}px` }}
-          className="absolute"
+          className={`absolute ${opacity}`}
         >
           {team ? (
             <button
               type="button"
               onClick={() => gameId && handleTeamSelection(gameId, team.id)}
               disabled={isClickDisabled}
-              className={`w-full h-full flex items-stretch overflow-hidden rounded border-2 transition-colors select-none ${
-                isSelected
-                  ? 'border-emerald-500'
-                  : 'border-slate-700 hover:border-amber-400'
-              } ${isClickDisabled ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'}`}
+              className={`w-full h-full flex items-stretch overflow-hidden rounded border-2 transition-colors select-none ${cardBorder} ${isClickDisabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
             >
-              {/* Gold Seed Badge */}
-              <span className="w-7 flex-shrink-0 bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center">
+              {/* Seed Badge */}
+              <span
+                className={`w-7 flex-shrink-0 font-black text-xs flex items-center justify-center ${
+                  isLost ? 'bg-red-900 text-red-200' : isWon ? 'bg-emerald-400 text-slate-950' : 'bg-amber-400 text-slate-950'
+                }`}
+              >
                 {team.rank || team.seed}
               </span>
 
-              {/* Team Primary Color + Official Logo Box */}
+              {/* Team Color & Logo */}
               <span
                 className="w-8 flex-shrink-0 flex items-center justify-center p-1"
                 style={{ backgroundColor: meta?.color || '#334155' }}
@@ -454,7 +510,7 @@ export default function Bracket({
                         e.currentTarget.src = meta.defaultLogo;
                       }
                     }}
-                    className="w-full h-full object-contain drop-shadow-sm"
+                    className={`w-full h-full object-contain drop-shadow-sm ${isLost ? 'grayscale' : ''}`}
                   />
                 ) : (
                   <span className="text-[10px] font-black text-white">
@@ -463,15 +519,13 @@ export default function Bracket({
                 )}
               </span>
 
-              {/* Dark Team Name Bar */}
-              <span
-                className={`flex-1 flex items-center justify-between px-2 text-[11.5px] font-black uppercase tracking-tight truncate ${
-                  isSelected ? 'bg-slate-950 text-emerald-300' : 'bg-slate-900 text-white'
-                }`}
-              >
+              {/* Name Bar */}
+              <span className={`flex-1 flex items-center justify-between px-2 text-[11.5px] font-black uppercase tracking-tight truncate ${cardBg} ${textStyle}`}>
                 <span className="truncate">{team.name}</span>
-                {isSelected && (
-                  <Check className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0 ml-1 print:hidden" />
+                {isWon && <Check className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0 ml-1 print:hidden" />}
+                {isLost && <X className="w-3.5 h-3.5 text-red-400 flex-shrink-0 ml-1 print:hidden" />}
+                {isUserPick && !isWon && !isLost && (
+                  <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 ml-1 print:hidden" />
                 )}
               </span>
             </button>
@@ -503,6 +557,10 @@ export default function Bracket({
   };
 
   const champMeta = champion ? getTeamMeta(champion.name, espnDir) : null;
+  const champGame = games.find((g) => g.round === 4 && g.game_number === 1);
+  const champStatus: PickStatus = champion ? getPickStatus(champGame, champion.id, eliminatedTeamIds) : 'none';
+  const isChampWon = champStatus === 'won';
+  const isChampLost = champStatus === 'lost';
 
   return (
     <div
@@ -598,12 +656,11 @@ export default function Bracket({
         👈 Swipe horizontally to view full bracket 👉
       </div>
 
-      {/* 1:1 Pixel-Matched HTML + SVG Overlay Bracket (Zero foreignObject bug!) */}
+      {/* 1:1 Pixel-Matched HTML + SVG Overlay Bracket */}
       <div className="w-full bg-slate-50 rounded-xl p-2 sm:p-4 shadow-inner border border-gray-300 text-slate-900 mb-6 print:bg-white print:border-none print:shadow-none print:p-0 print:m-0">
         <div className="w-full overflow-x-auto touch-pan-x pb-2 print:overflow-visible">
           <div className="cfp-print-canvas relative w-[1160px] h-[930px] mx-auto select-none">
 
-            {/* Pure SVG Connector Lines Layer */}
             <svg
               width={1160}
               height={930}
@@ -688,17 +745,31 @@ export default function Bracket({
             {/* NATIONAL CHAMPION PODIUM */}
             <div
               style={{ left: `${champX}px`, top: '446px', width: `${slotW}px` }}
-              className="absolute text-center text-[13px] font-black text-amber-600 tracking-wider pointer-events-none"
+              className={`absolute text-center text-[13px] font-black tracking-wider pointer-events-none ${
+                isChampLost ? 'text-red-500' : isChampWon ? 'text-emerald-500' : 'text-amber-600'
+              }`}
             >
-              🏆 NATIONAL CHAMPION
+              {isChampLost ? '✕ CHAMPION ELIMINATED' : isChampWon ? '🏆 NATIONAL CHAMPION!' : '🏆 NATIONAL CHAMPION'}
             </div>
             <div
               style={{ left: `${champX}px`, top: '468px', width: `${slotW}px`, height: '44px' }}
-              className="absolute"
+              className={`absolute ${isChampLost ? 'opacity-80' : ''}`}
             >
               {champion ? (
-                <div className="w-full h-full flex items-stretch overflow-hidden rounded-lg border-2 border-amber-400 shadow-lg">
-                  <span className="w-8 flex-shrink-0 bg-amber-400 text-slate-950 font-black text-sm flex items-center justify-center">
+                <div
+                  className={`w-full h-full flex items-stretch overflow-hidden rounded-lg border-2 shadow-lg ${
+                    isChampLost
+                      ? 'border-red-500 ring-1 ring-red-500/50 bg-slate-950'
+                      : isChampWon
+                      ? 'border-emerald-500 ring-2 ring-emerald-500/60 bg-slate-950'
+                      : 'border-amber-400 bg-slate-950'
+                  }`}
+                >
+                  <span
+                    className={`w-8 flex-shrink-0 font-black text-sm flex items-center justify-center ${
+                      isChampLost ? 'bg-red-900 text-red-200' : isChampWon ? 'bg-emerald-400 text-slate-950' : 'bg-amber-400 text-slate-950'
+                    }`}
+                  >
                     {champion.rank || champion.seed}
                   </span>
                   <span
@@ -714,7 +785,7 @@ export default function Bracket({
                             e.currentTarget.src = champMeta.defaultLogo;
                           }
                         }}
-                        className="w-full h-full object-contain"
+                        className={`w-full h-full object-contain ${isChampLost ? 'grayscale' : ''}`}
                       />
                     ) : (
                       <span className="text-xs font-black text-white">
@@ -722,8 +793,18 @@ export default function Bracket({
                       </span>
                     )}
                   </span>
-                  <span className="flex-1 bg-slate-950 text-amber-300 flex items-center px-2.5 text-xs font-black uppercase tracking-tight truncate">
+                  <span
+                    className={`flex-1 flex items-center px-2.5 text-xs font-black uppercase tracking-tight truncate ${
+                      isChampLost
+                        ? 'line-through decoration-red-500 decoration-2 text-red-300'
+                        : isChampWon
+                        ? 'text-emerald-300'
+                        : 'text-amber-300'
+                    }`}
+                  >
                     <span className="truncate">{champion.name}</span>
+                    {isChampWon && <Check className="w-4 h-4 text-emerald-400 ml-auto flex-shrink-0" />}
+                    {isChampLost && <X className="w-4 h-4 text-red-400 ml-auto flex-shrink-0" />}
                   </span>
                 </div>
               ) : (
