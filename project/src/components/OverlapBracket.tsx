@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase, Game, Team } from '../lib/supabase';
-import { Scale, RefreshCw, Printer, Check, X } from 'lucide-react';
+import { Scale, RefreshCw, Printer, Check, X, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 
 interface OverlapBracketProps {
   entry1: string;
@@ -145,6 +145,7 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
   const [espnDir, setEspnDir] = useState<Record<string, EspnTeamMeta>>({});
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [zoomScale, setZoomScale] = useState(1);
 
   useEffect(() => {
     loadData();
@@ -211,7 +212,6 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
     return <div className="bg-[#0b1b3d] rounded-2xl p-8 text-center text-blue-200 text-sm border border-blue-900/60">Loading overlap comparison...</div>;
   }
 
-  // Track all eliminated teams
   const eliminatedTeamIds = new Set<string>();
   games.forEach((g) => {
     if (g.winner_id) {
@@ -343,7 +343,6 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
     game?: Game;
     label?: string;
   }) => {
-    // 1. Fixed Seed or BYE
     if (fixedTeam) {
       return (
         <>
@@ -366,7 +365,6 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
     const t1 = team1 || null;
     const t2 = team2 || null;
 
-    // 2. Both brackets agreed: Render ONLY the single team card (No "#1 & #2 Agree" badge at all!)
     if (isAgree && t1) {
       return (
         <div style={{ left: `${x}px`, top: `${y - slotH / 2}px`, width: `${slotW}px`, height: `${slotH}px` }} className="absolute">
@@ -375,11 +373,9 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
       );
     }
 
-    // 3. Brackets disagree (Split): Solid high-contrast badges (White text on Blue & Orange)
     if (t1 || t2) {
       return (
         <div style={{ left: `${x}px`, top: `${y - 42}px`, width: `${slotW}px` }} className="absolute z-10">
-          {/* Top Card (Bracket #1 Pick) */}
           <div>
             <div className="mb-0.5">
               <span className="inline-block bg-blue-700 text-white font-black text-[9.5px] px-2 py-0.5 rounded shadow-xs uppercase tracking-wider">
@@ -391,7 +387,6 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
             </div>
           </div>
 
-          {/* Bottom Card (Bracket #2 Pick) */}
           <div className="mt-2.5">
             <div className="mb-0.5">
               <span className="inline-block bg-orange-600 text-white font-black text-[9.5px] px-2 py-0.5 rounded shadow-xs uppercase tracking-wider">
@@ -432,8 +427,6 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
     );
   };
 
-  const champGame = games.find((g) => g.round === 4 && g.game_number === 1);
-
   return (
     <div
       id="overlap-bracket"
@@ -462,6 +455,7 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
             padding: 0 !important;
           }
           .overlap-print-canvas {
+            transform: none !important;
             zoom: 0.74 !important;
             margin: 0 auto !important;
           }
@@ -484,7 +478,7 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
               </span>
             </div>
             <p className="text-xs text-blue-200 mt-0.5">
-              Single card = agreed pick. Split cards with <span className="text-blue-300 font-bold">#1 Pick</span> & <span className="text-orange-300 font-bold">#2 Pick</span> = your divergent hedges.
+              Single card = agreed pick. Split cards with <span className="text-blue-300 font-bold">Bracket #1 Pick</span> & <span className="text-orange-300 font-bold">Bracket #2 Pick</span> = your divergent hedges.
             </p>
           </div>
         </div>
@@ -510,15 +504,49 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
         CFP Bracket Comparison — {entry1} vs. {entry2}
       </div>
 
-      {/* Helpful Mobile Swipe Banner */}
-      <div className="sm:hidden text-center text-[11px] font-bold text-amber-300 bg-amber-950/60 border border-amber-500/30 rounded-lg py-1 px-2 mb-2 print:hidden">
-        👈 Swipe horizontally to view full comparison 👉
+      {/* Zoom Controls */}
+      <div className="flex items-center justify-between bg-amber-950/60 border border-amber-500/30 rounded-lg py-1.5 px-3 mb-2 print:hidden">
+        <span className="text-[11px] font-bold text-amber-300">
+          🔍 Zoom / Swipe to view comparison:
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setZoomScale((prev) => Math.max(0.5, prev - 0.15))}
+            className="px-2 py-0.5 bg-amber-500 text-slate-950 font-black rounded text-xs cursor-pointer hover:bg-amber-400"
+            title="Zoom Out"
+          >
+            <ZoomOut className="w-3.5 h-3.5 inline" />
+          </button>
+          <span className="text-xs font-mono font-bold text-amber-300 w-11 text-center">
+            {Math.round(zoomScale * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={() => setZoomScale((prev) => Math.min(1.4, prev + 0.15))}
+            className="px-2 py-0.5 bg-amber-500 text-slate-950 font-black rounded text-xs cursor-pointer hover:bg-amber-400"
+            title="Zoom In"
+          >
+            <ZoomIn className="w-3.5 h-3.5 inline" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoomScale(1)}
+            className="px-2 py-0.5 bg-slate-800 text-slate-200 font-bold rounded text-xs cursor-pointer hover:bg-slate-700 ml-1"
+            title="Reset Zoom"
+          >
+            <RotateCcw className="w-3.5 h-3.5 inline" />
+          </button>
+        </div>
       </div>
 
       {/* 1:1 Pixel-Matched HTML + SVG Overlay Bracket */}
       <div className="w-full bg-slate-50 rounded-xl p-2 sm:p-4 shadow-inner border border-gray-300 text-slate-900 print:bg-white print:border-none print:shadow-none print:p-0 print:m-0">
         <div className="w-full overflow-x-auto touch-pan-x pb-2 print:overflow-visible">
-          <div className="overlap-print-canvas relative w-[1160px] h-[930px] mx-auto select-none">
+          <div
+            style={{ transform: `scale(${zoomScale})`, transformOrigin: 'top left', transition: 'transform 0.15s ease-out' }}
+            className="overlap-print-canvas relative w-[1160px] h-[930px] mx-auto select-none"
+          >
 
             <svg
               width={1160}
@@ -605,7 +633,7 @@ export default function OverlapBracket({ entry1, entry2 }: OverlapBracketProps) 
             >
               🏆 CHAMPION PICK
             </div>
-            <OverlapSlot x={champX} y={490} team1={champ1} team2={champ2} game={champGame} />
+            <OverlapSlot x={champX} y={490} team1={champ1} team2={champ2} game={r4g1} />
 
           </div>
         </div>
